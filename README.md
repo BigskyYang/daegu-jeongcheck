@@ -22,7 +22,7 @@
 ### 👥 Team Profile
 |![재열](https://github.com/JANGJAEYEOL.png)|![호진](https://github.com/권호진username.png)|![수빈](https://github.com/suvinn.png)|![대천](https://github.com/bigskyyang.png)|
 |:---:|:---:|:---:|:---:|
-|**장재열** <br> [JANGJAEYEOL](https://github.com/JANGJAEYEOL) <br> |**권호진** <br> [username](https://github.com/) <br> |**송수빈** <br> [suvinn](https://github.com/suvinn) <br> |**양대천** <br> [bigskyyang](https://github.com/bigskyyang) <br> |
+|**장재열** <br> [JANGJAEYEOL](https://github.com/JANGJAEYEOL) <br> |**권호진** <br> [hojink1](https://github.com/hojink1) <br> |**송수빈** <br> [suvinn](https://github.com/suvinn) <br> |**양대천** <br> [bigskyyang](https://github.com/bigskyyang) <br> |
 
 <br><br>
 
