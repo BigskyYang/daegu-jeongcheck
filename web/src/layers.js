@@ -11,7 +11,8 @@ const K = (v) => (v == null ? 'null' : String(v))
 const typeColor = (id) =>
   id == null ? NULL_COLOR : TYPE_PALETTE[(id - 1) % TYPE_PALETTE.length]
 
-export function buildLayers(meta) {
+export function buildLayers(meta, options = {}) {
+  const { rateField = 'rate_c', rateDescription = null } = options
   const types = meta.types ?? {}
   const typeCounts = meta.counts?.type_counts ?? {}
   const thr = meta.axis_definitions?.thresholds ?? {}
@@ -69,13 +70,16 @@ export function buildLayers(meta) {
     classLayer('axis4', 'axis4', '축4'),
 
     {
-      id: 'rate_c',
-      label: '캐시백률 (rate_c)',
-      description: meta.policy?.descriptions?.c_priority ?? '정책 C 추가 캐시백율 (decimal fraction)',
+      // 캐시백률 레이어는 필드 구동형이다. 정책 A/B/C 선택과 예산 시나리오가
+      // 어느 열(rate_a / rate_b / rate_c / rate_c_budget_x07 / rate_c_budget_x13)을
+      // 색칠할지 정하며, 색칠 로직 자체는 여기서만 산다.
+      id: 'rate',
+      label: `캐시백률 (${rateField})`,
+      description: rateDescription ?? '추가 캐시백율 (decimal fraction, 0/0.03/0.05)',
       threshold: null,
       colorOf: (_t, a) =>
-        a?.rate_c == null ? NULL_COLOR : RATE_PALETTE[String(a.rate_c)] ?? NULL_COLOR,
-      tallyKey: (_t, a) => K(a?.rate_c),
+        a?.[rateField] == null ? NULL_COLOR : RATE_PALETTE[String(a[rateField])] ?? NULL_COLOR,
+      tallyKey: (_t, a) => K(a?.[rateField]),
       swatches: [
         { key: '0', label: '0%p', color: RATE_PALETTE['0'] },
         { key: '0.03', label: '+3%p', color: RATE_PALETTE['0.03'] },
