@@ -42,7 +42,7 @@ function ReviewHistory({ history, currentHistoryId, onOpen, onClear }) {
 
 const DRAWERS = {
   data: { title: '보유 자료', description: '분석에 활용할 수 있는 원본 자료입니다. 가공 산출물은 포함하지 않습니다.' },
-  generated: { title: '생성 자료', description: '분석 과정에서 만들어 저장한 축과 파생 데이터입니다.' },
+  generated: { title: '생성 자료', description: '분석 과정에서 만들어 저장한 축과 파생 데이터입니다. 저장한 자료는 이 브라우저에만 남습니다.' },
   recent: { title: '최근 검토 기록', description: '분석한 질문과 진행한 단계입니다. 누르면 그 단계부터 다시 봅니다.' },
 }
 
@@ -73,6 +73,8 @@ export default function GlobalNavigation({
   meta,
   history,
   currentHistoryId,
+  savedAssets = [],
+  onRemoveAsset,
   onNewRequest,
   onOpenHistory,
   onClearHistory,
@@ -112,7 +114,7 @@ export default function GlobalNavigation({
 
   return (
     <>
-      <aside className="global-rail" aria-label="전역 메뉴">
+      <aside className={`global-rail${current ? ' is-pinned' : ''}`} aria-label="전역 메뉴">
         <nav>
           <button type="button" aria-label="새 정책 검토" title="새 정책 검토" onClick={startNewRequest}>
             <NavIcon name="new" />
@@ -163,7 +165,7 @@ export default function GlobalNavigation({
 
             {drawer === 'generated' && (
               <div className="drawer-section">
-                <DataTree nodes={buildGeneratedTree(meta)} />
+                <DataTree nodes={buildGeneratedTree(meta, savedAssets, onRemoveAsset)} />
               </div>
             )}
 

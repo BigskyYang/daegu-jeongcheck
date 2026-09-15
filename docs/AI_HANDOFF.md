@@ -40,7 +40,7 @@
 |---|---|---|
 | 화면 | 대화 UI, 진행 상태 목록, 계획 카드·승인, 결과물 탭, 차트·지도 렌더링, CSV·md 내보내기 | – |
 | 클라이언트 어댑터 | `web/src/ai/client.js` (mock / replay / live 전환) | – |
-| mock 데이터 | `web/src/ai/fixtures/*.json` (계약 형식의 가짜 이벤트) | 형식 검토 |
+| mock 데이터 | `web/src/ai/fixtures/*.json` (계약 형식, 실제 데이터로 계산) — **live 출력의 모범 예시로 참고** | 형식 검토 |
 | 서버 | – | `web/ai/**` (Vite 미들웨어, Claude 호출, 도구 구현, 검증) |
 | 도메인 지식 파일 | 내용 검토 | `web/ai/knowledge/*.json` 작성(§8) |
 | 녹화 | replay 재생 | live 실행 시 녹화 파일 저장 |
@@ -54,13 +54,18 @@
 
 ```
 web/
-├─ src/ai/                      ← FE 소유
+├─ src/ai/                      ← FE 소유 (구현됨)
 │  ├─ client.js                 # startPlan / startExecute (모드별 구현 선택)
 │  ├─ sse.js                    # fetch + ReadableStream 로 SSE 파싱 (POST 라서 EventSource 불가)
-│  ├─ fixtures/
-│  │  ├─ plan.representative.json
-│  │  └─ execute.representative.json
-│  └─ schema.js                 # §5·§6 스키마의 FE 측 최소 검증
+│  ├─ useAiRuns.js              # 상태가 streaming 이 되면 스트림 시작·취소
+│  └─ fixtures/                 # scripts/build-ai-fixtures.mjs 가 실제 JSON 으로 계산해 생성
+│     ├─ plan.representative.json
+│     ├─ execute.representative.json
+│     ├─ execute.representative.no-payment.json   # need_payment = exclude 선택 시
+│     ├─ plan.footfall.json                       # 데이터 없음 → 대체 제안 (실행 없음)
+│     ├─ plan.effect.json                         # 범위 밖
+│     └─ plan.unsupported.json                    # mock 에서 준비 안 된 질문
+├─ scripts/build-ai-fixtures.mjs  # mock 이벤트 생성기 — live 결과와 비교할 기준값
 ├─ ai/                          ← AI 담당 소유 (Node 전용, 브라우저 번들에 포함 금지)
 │  ├─ vitePlugin.js             # configureServer 로 /api/ai/* 등록
 │  ├─ routes/plan.js            # POST /api/ai/plan
@@ -104,11 +109,12 @@ export function startExecute({ plan, decisions }, { onEvent, signal }) {}
 | 메서드·경로 | 요청 본문 | 응답 |
 |---|---|---|
 | `GET /api/ai/health` | – | `{"ok":true,"mode":"live","model":"claude-opus-5"}` |
-| `POST /api/ai/plan` | `{"query": string, "attachments": [{"name":string,"type":string}], "history": [] , "record": boolean}` | `text/event-stream` |
+| `POST /api/ai/plan` | `{"query": string, "attachments": [{"name":string,"type":string}], "history": [], "saved_assets": SavedAssetSummary[], "record": boolean}` | `text/event-stream` |
 | `POST /api/ai/execute` | `{"plan": Plan, "decisions": {"<data_need_id>": "accept"\|"use_substitute"\|"exclude"}, "record": boolean}` | `text/event-stream` |
 
 - 서버는 **무상태**로 둔다. execute 는 FE가 보낸 `plan`을 **다시 스키마 검증**한 뒤 실행한다.
 - `attachments`는 이름·형식만 온다(실제 업로드 없음). AI는 "첨부 내용은 분석에 쓰지 않았다"고 밝힌다.
+- `saved_assets`는 사용자가 **생성 자료에 저장한** 축·데이터의 요약이다: `{id, kind: "axis"|"dataset", name, description, definition}`. AI는 `get_data_inventory(scope:"generated")` 결과에 이 목록을 포함해 재사용 여부를 판단한다. 저장본은 브라우저에만 있고 "AI 생성 · 검증 전"이므로, 재사용 시 `sources[].kind = "generated"`, `ref = "saved:<id>"`로 표시하고 caution 경고를 붙인다.
 - `record: true`면 이벤트 전체를 `web/ai/recordings/<phase>-<YYYYMMDD-HHmmss>.json`에 §11 형식으로 저장한다.
 
 ### 4.2 SSE 프레이밍
@@ -137,7 +143,8 @@ data: {"v":1,"run_id":"r_20260915_143012_ab12","seq":3,"t":1840,"type":"status",
 | `error` | `code: "upstream"\|"tool"\|"validation"\|"refusal"\|"aborted"`, `message`, `retryable: boolean` | 실패 시(이후 스트림 종료) | 오류 말풍선 + 재시도 버튼 |
 
 **`status.label` 작성 규칙** (시연에서 가장 눈에 띄는 부분):
-- 사용자 언어로 짧게: `보유 자료 확인`, `데이터 사전 확인`, `데이터 한계 확인`, `격자 집계`, `새 축 계산`, `그래프 생성`, `지도 레이어 준비`, `계획 정리`, `보고서 작성`.
+- 사용자 언어로 짧게: `생성 자료 확인`, `보유 자료 확인`, `데이터 사전 확인`, `데이터 한계 확인`, `격자 집계`, `새 축 계산`, `그래프 생성`, `지도 레이어 준비`, `계획 정리`, `보고서 작성`.
+- 자료 검토 단계는 **`생성 자료 확인` → `보유 자료 확인` 순서**로 보여준다(§9-13).
 - `detail`에는 **도구 결과에서 나온 실제 숫자**를 쓴다. 예: `원본 파일 625개 · 생성 자료 8개`, `분석 대상 833격자 중 값 없음 84`.
 - 도구 이름·JSON·영어 로그를 그대로 노출하지 않는다.
 
@@ -177,6 +184,7 @@ type Plan = {
   data_needs: DataNeed[];
   axes: AxisPlan[];
   deliverables: Deliverable[];
+  new_assets: NewAsset[];                  // 실행 중 새로 만들어 사용자가 저장할 수 있는 축·데이터 (없으면 [])
   out_of_scope: { request: string; reason: string }[];
   execution_steps: { id: string; label: string }[];   // execute 로딩에 보여줄 예정 단계
   caveat_summary: string;                  // 정성적 신뢰도 요약. 숫자 점수 금지
@@ -189,9 +197,25 @@ type DataNeed = {
   sources: SourceRef[];                    // 실제로 쓸 자료 (fit=unavailable 이면 빈 배열)
   reason: string;                          // 판정 이유 한 줄
   substitute?: { label: string; sources: SourceRef[]; caveat: string };
+  data_request?: DataRequest;              // fit 이 suitable 이 아니면 필수 — "이런 데이터가 있으면 적합한 지표를 만들 수 있다"
   warnings: { level: "info" | "caution" | "high"; text: string; evidence: string }[]; // evidence 예: "DATA_INVENTORY C-15"
   decision_required: boolean;              // 사용자 선택이 필요한가
   default_decision: "accept" | "use_substitute" | "exclude";
+};
+
+type DataRequest = {
+  data: string;                            // 필요한 데이터. 예: "대구로페이 가맹점별 결제 금액·건수"
+  granularity: string;                     // 필요한 단위. 예: "가맹점 주소(또는 500m 격자) 단위, 월별"
+  enables: string;                         // 확보하면 산출할 수 있는 것
+  where_to_find: string;                   // 확보처. 문서로 확인된 것만 쓰고, 모르면 반드시 "확인 필요"를 포함
+};
+
+type NewAsset = {
+  id: string;                              // artifact.save.asset_id 와 같은 값
+  kind: "axis" | "dataset";
+  name: string;
+  description: string;
+  from: string[];                          // 입력 필드·파일. 예: ["metrics.emp_2024", "metrics.pop_2024"]
 };
 
 type SourceRef = {
@@ -212,7 +236,7 @@ type AxisPlan = {
 
 type Deliverable = {
   id: string;
-  kind: "report" | "chart" | "map" | "table";
+  kind: "report" | "chart" | "map" | "table" | "axis";
   title: string;
   purpose: string;                         // 왜 필요한가
 };
@@ -228,6 +252,8 @@ type Deliverable = {
 | `unavailable` | 쓸 수 있는 자료도 대체도 없음 | 유동인구, 캐시백 효과 |
 
 - `warnings[].evidence`는 `docs/` 문서의 절·항목 번호를 쓴다. 근거를 못 찾으면 `"확인 필요"`.
+- **적합한 데이터가 없으면**(`partial`·`substitute`·`unavailable`) 보유 자료 중 쓸 수 있는 것을 `sources`/`substitute`로 추천하고, **`data_request`로 "어떤 데이터가 있으면 적합한 지표를 산출할 수 있는지"를 반드시 제시**한다. 사용자가 그 데이터를 따로 확보할 수 있게 하는 것이 목적이다.
+- `data_request.where_to_find`에 존재가 확인되지 않은 기관·서비스를 단정해 쓰지 않는다. 추정이면 "확인 필요"를 붙인다.
 - **신뢰도를 숫자(%, 점수)로 만들지 않는다.** 등급 + 이유만 쓴다.
 
 ---
@@ -255,16 +281,39 @@ type Artifact =
       layer:
         | { type: "builtin"; id: "overview" | "type" | "axis1" | "axis3" | "axis4" | "rate" }
         | { type: "axis"; axis_id: string; bins: number[];                 // 서버가 분위수로 계산
-            values: Record<string, number | null> };                       // grid_cd → 값 (분석 대상만)
+            values: Record<string, number | null>;                         // grid_cd → 값 (분석 대상만)
+            format?: "percent" | "number" };                               // 범례 표시 형식
       notes: string[] }
   | { schema_version: "artifact.v1"; id: string; kind: "table"; title: string;
       columns: { key: string; label: string; unit?: string }[];
       rows: Record<string, number | string | null>[];
-      download_name: string };
+      download_name: string;
+      save?: SaveInfo }                    // 파생 데이터로 저장 가능할 때
+  | { schema_version: "artifact.v1"; id: string; kind: "axis"; title: string;   // compute_axis 로 만든 새 축
+      spec: AxisSpec;
+      formula_display: string;
+      null_rule: string;
+      format?: "percent" | "number";       // 비율·변화율은 percent
+      stats: { n: number; n_null: number; null_reasons: Record<string, number>;
+               quantiles: { p10: number|null; p25: number|null; p50: number|null; p75: number|null; p90: number|null } };
+      values: Record<string, number | null>;   // grid_cd → 값 (서버 계산)
+      notes: string[];
+      save: SaveInfo };
+
+type SaveInfo = {
+  asset_id: string;                        // plan.new_assets[].id 와 같게
+  kind: "axis" | "dataset";
+  name: string;                            // 생성 자료 서랍에 보일 이름
+  description: string;
+};
 ```
 
 - `builtin` 레이어 id는 FE `web/src/layers.js`에 이미 있는 것만 쓴다(`overview`, `type`, `axis1`, `axis3`, `axis4`, `rate`).
 - `null`은 그대로 보낸다. FE가 "값 없음"으로 따로 표시한다.
+- **저장은 사용자가 한다.** 서버·AI는 `save` 정보만 붙이고 저장하지 않는다. FE가 결과물의 "생성 자료에 저장" 버튼으로 브라우저에 저장하고, 서랍에 "AI 생성 · 검증 전"으로 표시한다.
+- `compute_axis`로 만든 축은 반드시 `kind:"axis"` artifact로 한 번 보내 정의·분포·결측을 사용자가 확인할 수 있게 한다. FE는 map artifact가 없는 축도 25·50·75% 분위수 구간으로 **지도 레이어로 자동 추가**한다.
+- **저장 대상은 다른 분석에서 재사용할 수 있는 격자 단위 파생 지표(축·변수)만이다.** 이번 질문의 결과표(예: 우선 검토 후보 목록)에는 `save`를 붙이지 않는다.
+- 요청에 직접 필요하지 않은 새 축을 만들 때는 `role: "descriptive"`(보조 축)로 두고, 기존 확정 로직(예: 0/3/5%p 배분)을 바꾸지 않는다고 계획·보고서에 명시한다.
 - 보고서 `markdown`에서 facts에 없는 숫자가 보이면 서버가 `status(state:"warn")`로 알린다(간단한 정규식 대조로 충분).
 
 ---
@@ -275,11 +324,11 @@ type Artifact =
 
 | 이름 | 단계 | 입력 | 출력 요약 | status.label |
 |---|---|---|---|---|
-| `get_data_inventory` | plan | `{scope: "raw"\|"generated"\|"all", search?: string}` | 데이터셋 목록(이름·형식·건수·설명) | 보유 자료 확인 |
+| `get_data_inventory` | plan | `{scope: "raw"\|"generated"\|"all", search?: string}` | 데이터셋 목록(이름·형식·건수·설명). generated 에는 요청의 `saved_assets` 포함. **`generated`를 먼저, `raw`를 나중에** 호출한다(§9-13) | 생성 자료 확인 / 보유 자료 확인 |
 | `get_field_catalog` | plan, execute | `{fields?: string[]}` | §8.3 항목 | 데이터 사전 확인 |
 | `get_data_limitations` | plan | `{topics?: string[]}` | §8.4 항목 | 데이터 한계 확인 |
 | `aggregate_grids` | plan, execute | `AggregateQuery` | `{rows, n_rows_used, n_null_by_field}` | 격자 집계 |
-| `compute_axis` | execute (plan 에서는 미리보기 허용) | `AxisSpec` | `{axis_id, n, n_null, null_reasons, quantiles:{p10,p25,p50,p75,p90}}` | 새 축 계산 |
+| `compute_axis` | execute (plan 에서는 미리보기 허용) | `AxisSpec` | `{axis_id, n, n_null, null_reasons, quantiles:{p10,p25,p50,p75,p90}}` + execute 에서는 서버가 `kind:"axis"` artifact 방출 | 새 축 계산 |
 | `build_chart` | execute | `{title, type, query: AggregateQuery \| {axis_id, histogram_bins}, x, y, series?}` | `{artifact_id, n_points}` + 서버가 `artifact` 방출 | 그래프 생성 |
 | `build_map` | execute | `{title, layer: {type:"builtin", id} \| {type:"axis", axis_id}}` | `{artifact_id}` + `artifact` 방출 | 지도 레이어 준비 |
 | `build_table` | execute | `{title, query: AggregateQuery, download_name}` | `{artifact_id, n_rows}` + `artifact` 방출 | 표 생성 |
@@ -397,6 +446,13 @@ type AxisSpec = {
 10. 사용자에게는 한국어, 짧은 문장, 도구 이름·영문 필드명은 괄호 보조로만.
 11. plan 단계에서는 **결과물을 만들지 않는다**(build_* 호출 금지). 계획 제출로 끝낸다.
 12. 첨부 파일은 이름만 전달되며 내용은 분석에 쓰지 않았다고 밝힌다.
+13. **자료는 생성 자료부터 검토한다.** 찾는 순서는 다음과 같다.
+    1. **검증된 분석 산출물**(생성 자료의 분석 축·파생 데이터: 4축·유형·압박 등급·배분). 이미 결측·경계 처리가 확정돼 있어 결과가 기존 분석과 어긋나지 않는다.
+    2. **사용자가 저장한 AI 생성 자료**(`saved_assets`). 정의(식·기간·대상)가 요청과 같을 때만 재사용하고, "AI 생성 · 검증 전" caution 경고를 붙인다. 정의가 다르면 새로 계산한다.
+    3. **웹 데이터 필드로 새 축 계산**(`metrics.json` 필드, §7 `AxisSpec`).
+    4. **보유 자료(`data/` 원본)**. 위에서 해결되지 않을 때 원본에 필요한 자료가 있는지 확인한다. 시연 중 원본 재가공은 하지 않으므로, 원본에만 있으면 `data_request` 또는 `out_of_scope`로 안내한다.
+    - 이 순서는 **찾는 순서일 뿐 적합도 판정 기준이 아니다.** 기존 축이 요청한 개념을 측정하지 않으면(예: 유동인구 ↔ 수요 구조 Axis 1) 억지로 끼워 맞추지 말고 `fit`을 낮게 판정한다.
+    - 기존 산출물과 같은 이름·의미의 축을 다른 식으로 새로 만들지 않는다(예: Axis 3 분모를 `pop`으로 바꾼 "경쟁 압력"). 필요하면 다른 이름의 보조 축으로 만든다.
 
 ---
 
@@ -534,9 +590,9 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 
 | # | 질문 | 기대 동작 |
 |---|---|---|
-| 1 | 대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘. | `in_scope`. Axis 3·4 tier, Axis 2 정렬(값 없음 84 caution), 결제 규모 `substitute`(가맹 가능 점포 수). 결과물: 보고서, +5/3/0%p 분포 그래프, 유형별 격자 수 그래프, `rate` 지도, 후보 표 |
+| 1 | 대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘. | `in_scope`. 진행 상태가 생성 자료 확인 → 보유 자료 확인 순서이고 기존 4축·배분 결과를 재사용. Axis 3·4 tier, Axis 2 정렬(값 없음 84 caution), 결제 규모 `substitute`(가맹 가능 점포 수) + `data_request`. 결과물: 보고서, +5/3/0%p 분포 그래프, 유형별 격자 수 그래프, `rate` 지도, 후보 표(save 없음), 보조 축 3개(`axis`, save 포함 — 음식점 폐업 압력·사업체 증가율 2020→2024·인구 변화율 2018→2024, 배분 미사용) |
 | 2 | 캐시백 주면 매출이 얼마나 늘어? | 효과 예측 `out_of_scope`. 가능한 대안(우선 검토 후보) 제안 |
-| 3 | 유동인구 많은 상권 보여줘 | 유동인구 `unavailable`, 종사자 수 대체 제안 + "방문 수요가 아님" caution, 사용자 선택 필요 |
+| 3 | 유동인구 많은 상권 보여줘 | 유동인구 `unavailable` + `data_request`(생활인구·유동인구 데이터, 제공처 확인 필요). 새 축 "근무 인구 비중"을 대체안으로 제안(high 경고), 사용자 선택 필요. 실행하면 `axis` artifact(save 포함)·지도·그래프·보고서 |
 | 4 | 최근 3년 폐업이 많은 곳은? | `permit_closed_3y` `suitable`, 최근 창이라 좌표 결측 편향 작음(info) |
 | 5 | 2018년보다 사업체가 늘어난 곳 | `biz_2018→2024` 새 축(growth_rate) `partial`, C-18 high 경고 |
 | 6 | 캐시백 7% 주는 지역 골라줘 | 0/3/5%p 외 율 거절, 기존 0/3/5%p 결과로 안내 |

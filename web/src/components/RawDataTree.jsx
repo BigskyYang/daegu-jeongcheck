@@ -66,22 +66,32 @@ function NodeLabel({ node }) {
 }
 
 function TreeNode({ node }) {
-  if (!node.children?.length) {
+  if (!node.children?.length && node.type !== 'folder') {
     return (
       <li className="tree-leaf">
+        <NodeLabel node={node} />
+        {node.action && (
+          <button type="button" className="tree-action" onClick={node.action.onClick}>{node.action.label}</button>
+        )}
+      </li>
+    )
+  }
+  if (!node.children?.length) {
+    return (
+      <li className="tree-leaf is-empty-folder">
         <NodeLabel node={node} />
       </li>
     )
   }
   return (
     <li>
-      <details>
+      <details open={node.open || undefined}>
         <summary>
           <span className="tree-chevron" aria-hidden="true" />
           <NodeLabel node={node} />
         </summary>
         <ul className="tree-children">
-          {node.children.map((child) => <TreeNode key={`${child.type}:${child.name}`} node={child} />)}
+          {node.children.map((child) => <TreeNode key={child.key ?? `${child.type}:${child.name}`} node={child} />)}
         </ul>
       </details>
     </li>
@@ -92,7 +102,7 @@ export function DataTree({ nodes }) {
   return (
     <div className="raw-data-tree">
       <ul className="tree-root">
-        {nodes.map((child) => <TreeNode key={`${child.type}:${child.name}`} node={child} />)}
+        {nodes.map((child) => <TreeNode key={child.key ?? `${child.type}:${child.name}`} node={child} />)}
       </ul>
     </div>
   )

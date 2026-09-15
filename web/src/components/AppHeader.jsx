@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { DEMO_STAGES } from '../demoScenario.js'
+import { AI_MODE } from '../ai/client.js'
+
+const SPEEDS = [
+  { value: 1, label: '보통' },
+  { value: 3, label: '3배' },
+  { value: 'instant', label: '건너뛰기' },
+]
 
 // 발표자용 시연 메뉴. 영상 녹화 중 흐름을 빠르게 재현하거나 되돌리는 용도다.
-function DemoMenu({ demoMode, onToggleDemo, onFillQuestion, onRestart, onUnlockAll }) {
+function DemoMenu({ demoMode, aiSpeed, onToggleDemo, onSpeed, onFillQuestion, onRestart, onUnlockAll }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
   const buttonRef = useRef(null)
@@ -50,13 +57,29 @@ function DemoMenu({ demoMode, onToggleDemo, onFillQuestion, onRestart, onUnlockA
           </button>
           <button type="button" role="menuitem" onClick={() => run(onUnlockAll)}>
             <span>전체 단계 열기</span>
-            <small>질문이 없으면 대표 질문으로 모든 단계를 엽니다</small>
+            <small>대표 질문을 로딩 없이 계획·실행까지 돌려 모든 단계를 엽니다</small>
           </button>
           <button type="button" role="menuitem" onClick={() => run(onRestart)}>
             <span>처음부터</span>
             <small>질문과 단계 진행을 초기화합니다</small>
           </button>
           <div className="demo-menu-divider" role="separator" />
+          <div className="demo-menu-group" role="group" aria-label="AI 응답 속도">
+            <span>AI 응답 속도</span>
+            <div>
+              {SPEEDS.map((speed) => (
+                <button
+                  key={speed.value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={aiSpeed === speed.value}
+                  onClick={() => onSpeed(speed.value)}
+                >
+                  {speed.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <button
             type="button"
             role="menuitemcheckbox"
@@ -66,13 +89,14 @@ function DemoMenu({ demoMode, onToggleDemo, onFillQuestion, onRestart, onUnlockA
             <span>단계 막대 표시</span>
             <i className="demo-menu-check" aria-hidden="true" />
           </button>
+          <p className="demo-menu-mode">AI 모드: <b>{AI_MODE}</b></p>
         </div>
       )}
     </div>
   )
 }
 
-export function AppHeader({ demoMode, onToggleDemo, onFillQuestion, onRestart, onUnlockAll }) {
+export function AppHeader({ demoMode, aiSpeed, onToggleDemo, onSpeed, onFillQuestion, onRestart, onUnlockAll }) {
   return (
     <header className="app-top">
       <img
@@ -84,7 +108,9 @@ export function AppHeader({ demoMode, onToggleDemo, onFillQuestion, onRestart, o
       <div className="app-top-right">
         <DemoMenu
           demoMode={demoMode}
+          aiSpeed={aiSpeed}
           onToggleDemo={onToggleDemo}
+          onSpeed={onSpeed}
           onFillQuestion={onFillQuestion}
           onRestart={onRestart}
           onUnlockAll={onUnlockAll}
