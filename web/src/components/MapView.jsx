@@ -15,7 +15,7 @@ function MapController({ bbox, onFitted }) {
   return null
 }
 
-function LeafletMap({ grids, tByCd, aByCd, layer, showNonTarget, selected, onSelect, bbox }) {
+function LeafletMap({ grids, tByCd, aByCd, layer, showNonTarget, selected, onSelect, bbox, interactive = true }) {
   const [fitKey, setFitKey] = useState(0)
   const handleFitted = useCallback(() => setFitKey((k) => (k === 0 ? 1 : k)), [])
 
@@ -24,7 +24,7 @@ function LeafletMap({ grids, tByCd, aByCd, layer, showNonTarget, selected, onSel
     const t = tByCd.get(cd)
     if (!t || !t.analysis_target) return NONTARGET_STYLE
     const a = aByCd.get(cd)
-    return { ...TARGET_STROKE, fillColor: layer.colorOf(t, a), fillOpacity: 0.78 }
+    return { ...TARGET_STROKE, ...layer.style, fillColor: layer.colorOf(t, a), fillOpacity: layer.style?.fillOpacity ?? 0.78 }
   }
 
   const filterFn = (feature) => {
@@ -33,6 +33,7 @@ function LeafletMap({ grids, tByCd, aByCd, layer, showNonTarget, selected, onSel
   }
 
   const onEachFeature = (feature, lyr) => {
+    if (!interactive) return
     const cd = feature.properties.grid_cd
     const t = tByCd.get(cd)
     lyr.on('click', () => onSelect(cd))
@@ -46,7 +47,7 @@ function LeafletMap({ grids, tByCd, aByCd, layer, showNonTarget, selected, onSel
   )
 
   return (
-    <MapContainer preferCanvas={true} center={[35.83, 128.6]} zoom={11} scrollWheelZoom>
+    <MapContainer preferCanvas={true} center={[35.83, 128.6]} zoom={11} scrollWheelZoom={interactive}>
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -57,6 +58,7 @@ function LeafletMap({ grids, tByCd, aByCd, layer, showNonTarget, selected, onSel
         filter={filterFn}
         style={styleFn}
         onEachFeature={onEachFeature}
+        interactive={interactive}
       />
       {selFeature && (
         <GeoJSON key={`sel|${selected}`} data={selFeature} interactive={false} style={SELECT_STYLE} />

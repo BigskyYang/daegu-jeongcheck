@@ -1,0 +1,3573 @@
+{
+ "schema_version": "1.0.0",
+ "scanned_on": "2026-09-15",
+ "source_doc": "docs/DATA_INVENTORY.md",
+ "tree": {
+  "type": "folder",
+  "name": "data",
+  "size": 3273521774,
+  "file_count": 625,
+  "children": [
+   {
+    "type": "folder",
+    "name": "SOP_prj_utmk",
+    "size": 789,
+    "file_count": 2,
+    "children": [
+     {
+      "type": "file",
+      "name": "SOP.prj",
+      "format": "PRJ",
+      "size": 409
+     },
+     {
+      "type": "file",
+      "name": "SOP_prj.txt",
+      "format": "TXT",
+      "size": 380
+     }
+    ],
+    "note": "공식 좌표계 정의 (EPSG:5179)"
+   },
+   {
+    "type": "folder",
+    "name": "ref_code",
+    "size": 50277849,
+    "file_count": 7,
+    "children": [
+     {
+      "type": "file",
+      "name": "(참고1) SGIS 소지역 통계 이용매뉴얼.pdf",
+      "format": "PDF",
+      "size": 9655355
+     },
+     {
+      "type": "file",
+      "name": "(참고2) SGIS 소지역 통계 분석사례집.pdf",
+      "format": "PDF",
+      "size": 29543326
+     },
+     {
+      "type": "file",
+      "name": "1. 행정구역 코드(adm_code).xls",
+      "format": "XLS",
+      "size": 10740224
+     },
+     {
+      "type": "file",
+      "name": "2. 행정구역별 격자코드 매핑(adm_grid_mapping).xls",
+      "format": "XLS",
+      "size": 53248
+     },
+     {
+      "type": "file",
+      "name": "3. 제공용 코드(statistics_code).xls",
+      "format": "XLS",
+      "size": 192512
+     },
+     {
+      "type": "file",
+      "name": "4. 통계자료 이용안내(statistics_guide).hwp",
+      "format": "HWP",
+      "size": 50688
+     },
+     {
+      "type": "file",
+      "name": "5. 공간정보 설계서(db_schema).hwp",
+      "format": "HWP",
+      "size": 42496
+     }
+    ],
+    "note": "SGIS 코드집·이용안내 원본"
+   },
+   {
+    "type": "folder",
+    "name": "격자경계(25)_라마",
+    "size": 164848976,
+    "file_count": 25,
+    "children": [
+     {
+      "type": "file",
+      "name": "grid_라마_100K.shp",
+      "format": "SHP",
+      "size": 856,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_라마_100M.shp",
+      "format": "SHP",
+      "size": 157000705,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_라마_10K.shp",
+      "format": "SHP",
+      "size": 16005,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_라마_1K.shp",
+      "format": "SHP",
+      "size": 1550705,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_라마_500M.shp",
+      "format": "SHP",
+      "size": 6280705,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     }
+    ],
+    "note": "500m 등 격자 폴리곤 · EPSG:5179"
+   },
+   {
+    "type": "folder",
+    "name": "격자경계(25)_라바",
+    "size": 164848976,
+    "file_count": 25,
+    "children": [
+     {
+      "type": "file",
+      "name": "grid_라바_100K.shp",
+      "format": "SHP",
+      "size": 856,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_라바_100M.shp",
+      "format": "SHP",
+      "size": 157000705,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_라바_10K.shp",
+      "format": "SHP",
+      "size": 16005,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_라바_1K.shp",
+      "format": "SHP",
+      "size": 1550705,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_라바_500M.shp",
+      "format": "SHP",
+      "size": 6280705,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     }
+    ],
+    "note": "500m 등 격자 폴리곤 · EPSG:5179"
+   },
+   {
+    "type": "folder",
+    "name": "격자경계(25)_마마",
+    "size": 125290226,
+    "file_count": 25,
+    "children": [
+     {
+      "type": "file",
+      "name": "grid_마마_100K.shp",
+      "format": "SHP",
+      "size": 856,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_마마_100M.shp",
+      "format": "SHP",
+      "size": 119265284,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_마마_10K.shp",
+      "format": "SHP",
+      "size": 13557,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_마마_1K.shp",
+      "format": "SHP",
+      "size": 1197460,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_마마_500M.shp",
+      "format": "SHP",
+      "size": 4813069,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     }
+    ],
+    "note": "500m 등 격자 폴리곤 · EPSG:5179"
+   },
+   {
+    "type": "folder",
+    "name": "격자경계(25)_마바",
+    "size": 118680512,
+    "file_count": 25,
+    "children": [
+     {
+      "type": "file",
+      "name": "grid_마바_100K.shp",
+      "format": "SHP",
+      "size": 856,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_마바_100M.shp",
+      "format": "SHP",
+      "size": 112999728,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_마바_10K.shp",
+      "format": "SHP",
+      "size": 12945,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_마바_1K.shp",
+      "format": "SHP",
+      "size": 1126780,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     },
+     {
+      "type": "file",
+      "name": "grid_마바_500M.shp",
+      "format": "SHP",
+      "size": 4540203,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     }
+    ],
+    "note": "500m 등 격자 폴리곤 · EPSG:5179"
+   },
+   {
+    "type": "folder",
+    "name": "격자통계500M(18-24)_인구_사업체_종사자",
+    "size": 53091483,
+    "file_count": 92,
+    "children": [
+     {
+      "type": "group",
+      "name": "2018년",
+      "size": 6664302,
+      "file_count": 12,
+      "children": [
+       {
+        "type": "file",
+        "name": "2018년_사업체_라마_500M.csv",
+        "format": "CSV",
+        "size": 246643
+       },
+       {
+        "type": "file",
+        "name": "2018년_사업체_라바_500M.csv",
+        "format": "CSV",
+        "size": 226024
+       },
+       {
+        "type": "file",
+        "name": "2018년_사업체_마마_500M.csv",
+        "format": "CSV",
+        "size": 277309
+       },
+       {
+        "type": "file",
+        "name": "2018년_사업체_마바_500M.csv",
+        "format": "CSV",
+        "size": 87508
+       },
+       {
+        "type": "file",
+        "name": "2018년_인구_라마_500M.csv",
+        "format": "CSV",
+        "size": 1444447
+       },
+       {
+        "type": "file",
+        "name": "2018년_인구_라바_500M.csv",
+        "format": "CSV",
+        "size": 1524647
+       },
+       {
+        "type": "file",
+        "name": "2018년_인구_마마_500M.csv",
+        "format": "CSV",
+        "size": 1230529
+       },
+       {
+        "type": "file",
+        "name": "2018년_인구_마바_500M.csv",
+        "format": "CSV",
+        "size": 777282
+       },
+       {
+        "type": "file",
+        "name": "2018년_종사자_라마_500M.csv",
+        "format": "CSV",
+        "size": 250251
+       },
+       {
+        "type": "file",
+        "name": "2018년_종사자_라바_500M.csv",
+        "format": "CSV",
+        "size": 229185
+       },
+       {
+        "type": "file",
+        "name": "2018년_종사자_마마_500M.csv",
+        "format": "CSV",
+        "size": 282109
+       },
+       {
+        "type": "file",
+        "name": "2018년_종사자_마바_500M.csv",
+        "format": "CSV",
+        "size": 88368
+       }
+      ]
+     },
+     {
+      "type": "group",
+      "name": "2019년",
+      "size": 6745668,
+      "file_count": 12,
+      "children": [
+       {
+        "type": "file",
+        "name": "2019년_사업체_라마_500M.csv",
+        "format": "CSV",
+        "size": 251887
+       },
+       {
+        "type": "file",
+        "name": "2019년_사업체_라바_500M.csv",
+        "format": "CSV",
+        "size": 232666
+       },
+       {
+        "type": "file",
+        "name": "2019년_사업체_마마_500M.csv",
+        "format": "CSV",
+        "size": 282954
+       },
+       {
+        "type": "file",
+        "name": "2019년_사업체_마바_500M.csv",
+        "format": "CSV",
+        "size": 91646
+       },
+       {
+        "type": "file",
+        "name": "2019년_인구_라마_500M.csv",
+        "format": "CSV",
+        "size": 1454220
+       },
+       {
+        "type": "file",
+        "name": "2019년_인구_라바_500M.csv",
+        "format": "CSV",
+        "size": 1540161
+       },
+       {
+        "type": "file",
+        "name": "2019년_인구_마마_500M.csv",
+        "format": "CSV",
+        "size": 1236930
+       },
+       {
+        "type": "file",
+        "name": "2019년_인구_마바_500M.csv",
+        "format": "CSV",
+        "size": 783304
+       },
+       {
+        "type": "file",
+        "name": "2019년_종사자_라마_500M.csv",
+        "format": "CSV",
+        "size": 255576
+       },
+       {
+        "type": "file",
+        "name": "2019년_종사자_라바_500M.csv",
+        "format": "CSV",
+        "size": 235919
+       },
+       {
+        "type": "file",
+        "name": "2019년_종사자_마마_500M.csv",
+        "format": "CSV",
+        "size": 287836
+       },
+       {
+        "type": "file",
+        "name": "2019년_종사자_마바_500M.csv",
+        "format": "CSV",
+        "size": 92569
+       }
+      ]
+     },
+     {
+      "type": "group",
+      "name": "2020년",
+      "size": 7247306,
+      "file_count": 12,
+      "children": [
+       {
+        "type": "file",
+        "name": "2020년_사업체_라마_500M.csv",
+        "format": "CSV",
+        "size": 319810
+       },
+       {
+        "type": "file",
+        "name": "2020년_사업체_라바_500M.csv",
+        "format": "CSV",
+        "size": 324572
+       },
+       {
+        "type": "file",
+        "name": "2020년_사업체_마마_500M.csv",
+        "format": "CSV",
+        "size": 321891
+       },
+       {
+        "type": "file",
+        "name": "2020년_사업체_마바_500M.csv",
+        "format": "CSV",
+        "size": 122180
+       },
+       {
+        "type": "file",
+        "name": "2020년_인구_라마_500M.csv",
+        "format": "CSV",
+        "size": 1470398
+       },
+       {
+        "type": "file",
+        "name": "2020년_인구_라바_500M.csv",
+        "format": "CSV",
+        "size": 1557187
+       },
+       {
+        "type": "file",
+        "name": "2020년_인구_마마_500M.csv",
+        "format": "CSV",
+        "size": 1242501
+       },
+       {
+        "type": "file",
+        "name": "2020년_인구_마바_500M.csv",
+        "format": "CSV",
+        "size": 788235
+       },
+       {
+        "type": "file",
+        "name": "2020년_종사자_라마_500M.csv",
+        "format": "CSV",
+        "size": 323301
+       },
+       {
+        "type": "file",
+        "name": "2020년_종사자_라바_500M.csv",
+        "format": "CSV",
+        "size": 327757
+       },
+       {
+        "type": "file",
+        "name": "2020년_종사자_마마_500M.csv",
+        "format": "CSV",
+        "size": 326381
+       },
+       {
+        "type": "file",
+        "name": "2020년_종사자_마바_500M.csv",
+        "format": "CSV",
+        "size": 123093
+       }
+      ]
+     },
+     {
+      "type": "group",
+      "name": "2021년",
+      "size": 7360416,
+      "file_count": 12,
+      "children": [
+       {
+        "type": "file",
+        "name": "2021년_사업체_라마_500M.csv",
+        "format": "CSV",
+        "size": 335665
+       },
+       {
+        "type": "file",
+        "name": "2021년_사업체_라바_500M.csv",
+        "format": "CSV",
+        "size": 339213
+       },
+       {
+        "type": "file",
+        "name": "2021년_사업체_마마_500M.csv",
+        "format": "CSV",
+        "size": 326485
+       },
+       {
+        "type": "file",
+        "name": "2021년_사업체_마바_500M.csv",
+        "format": "CSV",
+        "size": 130256
+       },
+       {
+        "type": "file",
+        "name": "2021년_인구_라마_500M.csv",
+        "format": "CSV",
+        "size": 1480300
+       },
+       {
+        "type": "file",
+        "name": "2021년_인구_라바_500M.csv",
+        "format": "CSV",
+        "size": 1566442
+       },
+       {
+        "type": "file",
+        "name": "2021년_인구_마마_500M.csv",
+        "format": "CSV",
+        "size": 1246546
+       },
+       {
+        "type": "file",
+        "name": "2021년_인구_마바_500M.csv",
+        "format": "CSV",
+        "size": 791855
+       },
+       {
+        "type": "file",
+        "name": "2021년_종사자_라마_500M.csv",
+        "format": "CSV",
+        "size": 339137
+       },
+       {
+        "type": "file",
+        "name": "2021년_종사자_라바_500M.csv",
+        "format": "CSV",
+        "size": 342376
+       },
+       {
+        "type": "file",
+        "name": "2021년_종사자_마마_500M.csv",
+        "format": "CSV",
+        "size": 330982
+       },
+       {
+        "type": "file",
+        "name": "2021년_종사자_마바_500M.csv",
+        "format": "CSV",
+        "size": 131159
+       }
+      ]
+     },
+     {
+      "type": "group",
+      "name": "2022년",
+      "size": 7421431,
+      "file_count": 12,
+      "children": [
+       {
+        "type": "file",
+        "name": "2022년_사업체_라마_500M.csv",
+        "format": "CSV",
+        "size": 340812
+       },
+       {
+        "type": "file",
+        "name": "2022년_사업체_라바_500M.csv",
+        "format": "CSV",
+        "size": 344145
+       },
+       {
+        "type": "file",
+        "name": "2022년_사업체_마마_500M.csv",
+        "format": "CSV",
+        "size": 330879
+       },
+       {
+        "type": "file",
+        "name": "2022년_사업체_마바_500M.csv",
+        "format": "CSV",
+        "size": 132206
+       },
+       {
+        "type": "file",
+        "name": "2022년_인구_라마_500M.csv",
+        "format": "CSV",
+        "size": 1488275
+       },
+       {
+        "type": "file",
+        "name": "2022년_인구_라바_500M.csv",
+        "format": "CSV",
+        "size": 1576464
+       },
+       {
+        "type": "file",
+        "name": "2022년_인구_마마_500M.csv",
+        "format": "CSV",
+        "size": 1250848
+       },
+       {
+        "type": "file",
+        "name": "2022년_인구_마바_500M.csv",
+        "format": "CSV",
+        "size": 797577
+       },
+       {
+        "type": "file",
+        "name": "2022년_종사자_라마_500M.csv",
+        "format": "CSV",
+        "size": 344281
+       },
+       {
+        "type": "file",
+        "name": "2022년_종사자_라바_500M.csv",
+        "format": "CSV",
+        "size": 347413
+       },
+       {
+        "type": "file",
+        "name": "2022년_종사자_마마_500M.csv",
+        "format": "CSV",
+        "size": 335431
+       },
+       {
+        "type": "file",
+        "name": "2022년_종사자_마바_500M.csv",
+        "format": "CSV",
+        "size": 133100
+       }
+      ]
+     },
+     {
+      "type": "group",
+      "name": "2023년",
+      "size": 7567918,
+      "file_count": 12,
+      "children": [
+       {
+        "type": "file",
+        "name": "2023년_사업체_라마_500M.csv",
+        "format": "CSV",
+        "size": 355856
+       },
+       {
+        "type": "file",
+        "name": "2023년_사업체_라바_500M.csv",
+        "format": "CSV",
+        "size": 360384
+       },
+       {
+        "type": "file",
+        "name": "2023년_사업체_마마_500M.csv",
+        "format": "CSV",
+        "size": 338242
+       },
+       {
+        "type": "file",
+        "name": "2023년_사업체_마바_500M.csv",
+        "format": "CSV",
+        "size": 141342
+       },
+       {
+        "type": "file",
+        "name": "2023년_인구_라마_500M.csv",
+        "format": "CSV",
+        "size": 1503449
+       },
+       {
+        "type": "file",
+        "name": "2023년_인구_라바_500M.csv",
+        "format": "CSV",
+        "size": 1592900
+       },
+       {
+        "type": "file",
+        "name": "2023년_인구_마마_500M.csv",
+        "format": "CSV",
+        "size": 1261355
+       },
+       {
+        "type": "file",
+        "name": "2023년_인구_마바_500M.csv",
+        "format": "CSV",
+        "size": 806347
+       },
+       {
+        "type": "file",
+        "name": "2023년_종사자_라마_500M.csv",
+        "format": "CSV",
+        "size": 359351
+       },
+       {
+        "type": "file",
+        "name": "2023년_종사자_라바_500M.csv",
+        "format": "CSV",
+        "size": 363594
+       },
+       {
+        "type": "file",
+        "name": "2023년_종사자_마마_500M.csv",
+        "format": "CSV",
+        "size": 342874
+       },
+       {
+        "type": "file",
+        "name": "2023년_종사자_마바_500M.csv",
+        "format": "CSV",
+        "size": 142224
+       }
+      ]
+     },
+     {
+      "type": "group",
+      "name": "2024년",
+      "size": 7680571,
+      "file_count": 12,
+      "children": [
+       {
+        "type": "file",
+        "name": "2024년_사업체_라마_500M.csv",
+        "format": "CSV",
+        "size": 371914
+       },
+       {
+        "type": "file",
+        "name": "2024년_사업체_라바_500M.csv",
+        "format": "CSV",
+        "size": 381070
+       },
+       {
+        "type": "file",
+        "name": "2024년_사업체_마마_500M.csv",
+        "format": "CSV",
+        "size": 347116
+       },
+       {
+        "type": "file",
+        "name": "2024년_사업체_마바_500M.csv",
+        "format": "CSV",
+        "size": 153124
+       },
+       {
+        "type": "file",
+        "name": "2024년_인구_라마_500M.csv",
+        "format": "CSV",
+        "size": 1504414
+       },
+       {
+        "type": "file",
+        "name": "2024년_인구_라바_500M.csv",
+        "format": "CSV",
+        "size": 1593595
+       },
+       {
+        "type": "file",
+        "name": "2024년_인구_마마_500M.csv",
+        "format": "CSV",
+        "size": 1257874
+       },
+       {
+        "type": "file",
+        "name": "2024년_인구_마바_500M.csv",
+        "format": "CSV",
+        "size": 806067
+       },
+       {
+        "type": "file",
+        "name": "2024년_종사자_라마_500M.csv",
+        "format": "CSV",
+        "size": 375379
+       },
+       {
+        "type": "file",
+        "name": "2024년_종사자_라바_500M.csv",
+        "format": "CSV",
+        "size": 384293
+       },
+       {
+        "type": "file",
+        "name": "2024년_종사자_마마_500M.csv",
+        "format": "CSV",
+        "size": 351721
+       },
+       {
+        "type": "file",
+        "name": "2024년_종사자_마바_500M.csv",
+        "format": "CSV",
+        "size": 154004
+       }
+      ]
+     },
+     {
+      "type": "group",
+      "name": "9023년",
+      "size": 2403871,
+      "file_count": 8,
+      "children": [
+       {
+        "type": "file",
+        "name": "9023년_사업체_라마_500M.csv",
+        "format": "CSV",
+        "size": 355858
+       },
+       {
+        "type": "file",
+        "name": "9023년_사업체_라바_500M.csv",
+        "format": "CSV",
+        "size": 360379
+       },
+       {
+        "type": "file",
+        "name": "9023년_사업체_마마_500M.csv",
+        "format": "CSV",
+        "size": 338234
+       },
+       {
+        "type": "file",
+        "name": "9023년_사업체_마바_500M.csv",
+        "format": "CSV",
+        "size": 141343
+       },
+       {
+        "type": "file",
+        "name": "9023년_종사자_라마_500M.csv",
+        "format": "CSV",
+        "size": 359355
+       },
+       {
+        "type": "file",
+        "name": "9023년_종사자_라바_500M.csv",
+        "format": "CSV",
+        "size": 363601
+       },
+       {
+        "type": "file",
+        "name": "9023년_종사자_마마_500M.csv",
+        "format": "CSV",
+        "size": 342875
+       },
+       {
+        "type": "file",
+        "name": "9023년_종사자_마바_500M.csv",
+        "format": "CSV",
+        "size": 142226
+       }
+      ],
+      "note": "2023 파일명 오타 · 분석 제외 (C-1)"
+     }
+    ],
+    "note": "2018–2024 인구·사업체·종사자 · 헤더 없음 · cp949"
+   },
+   {
+    "type": "folder",
+    "name": "국가데이터처_SGIS 격자 통계 및 경계_1KM_20250630",
+    "size": 291074362,
+    "file_count": 363,
+    "children": [
+     {
+      "type": "folder",
+      "name": "1. 통계",
+      "size": 198128477,
+      "file_count": 206,
+      "children": [
+       {
+        "type": "folder",
+        "name": "1. 2024년 격자 통계(인구)",
+        "size": 85813923,
+        "file_count": 30,
+        "children": [
+         {
+          "type": "file",
+          "name": "2024년_인구_가다_1K.csv",
+          "format": "CSV",
+          "size": 5243
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_가라_1K.csv",
+          "format": "CSV",
+          "size": 6489
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_가사_1K.csv",
+          "format": "CSV",
+          "size": 44547
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_가아_1K.csv",
+          "format": "CSV",
+          "size": 15059
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_나나_1K.csv",
+          "format": "CSV",
+          "size": 650150
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_나다_1K.csv",
+          "format": "CSV",
+          "size": 119745
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_나라_1K.csv",
+          "format": "CSV",
+          "size": 1615389
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_나마_1K.csv",
+          "format": "CSV",
+          "size": 46223
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_나바_1K.csv",
+          "format": "CSV",
+          "size": 739842
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_나사_1K.csv",
+          "format": "CSV",
+          "size": 188585
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_다나_1K.csv",
+          "format": "CSV",
+          "size": 770898
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_다다_1K.csv",
+          "format": "CSV",
+          "size": 909123
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_다라_1K.csv",
+          "format": "CSV",
+          "size": 7622449
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_다마_1K.csv",
+          "format": "CSV",
+          "size": 8415319
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_다바_1K.csv",
+          "format": "CSV",
+          "size": 10953724
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_다사_1K.csv",
+          "format": "CSV",
+          "size": 11222742
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_다아_1K.csv",
+          "format": "CSV",
+          "size": 833522
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_라다_1K.csv",
+          "format": "CSV",
+          "size": 552
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_라라_1K.csv",
+          "format": "CSV",
+          "size": 5055967
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_라마_1K.csv",
+          "format": "CSV",
+          "size": 7394657
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_라바_1K.csv",
+          "format": "CSV",
+          "size": 7437454
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_라사_1K.csv",
+          "format": "CSV",
+          "size": 6369769
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_라아_1K.csv",
+          "format": "CSV",
+          "size": 1328132
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_마라_1K.csv",
+          "format": "CSV",
+          "size": 1948735
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_마마_1K.csv",
+          "format": "CSV",
+          "size": 6512579
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_마바_1K.csv",
+          "format": "CSV",
+          "size": 3562894
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_마사_1K.csv",
+          "format": "CSV",
+          "size": 1916087
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_마아_1K.csv",
+          "format": "CSV",
+          "size": 61973
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_바사_1K.csv",
+          "format": "CSV",
+          "size": 48452
+         },
+         {
+          "type": "file",
+          "name": "2024년_인구_사사_1K.csv",
+          "format": "CSV",
+          "size": 17623
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "2. 2024년 격자 통계(가구)",
+        "size": 10875508,
+        "file_count": 30,
+        "children": [
+         {
+          "type": "file",
+          "name": "2024년_가구_가다_1K.csv",
+          "format": "CSV",
+          "size": 920
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_가라_1K.csv",
+          "format": "CSV",
+          "size": 950
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_가사_1K.csv",
+          "format": "CSV",
+          "size": 5677
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_가아_1K.csv",
+          "format": "CSV",
+          "size": 1926
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_나나_1K.csv",
+          "format": "CSV",
+          "size": 74214
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_나다_1K.csv",
+          "format": "CSV",
+          "size": 16208
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_나라_1K.csv",
+          "format": "CSV",
+          "size": 216722
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_나마_1K.csv",
+          "format": "CSV",
+          "size": 6607
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_나바_1K.csv",
+          "format": "CSV",
+          "size": 97623
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_나사_1K.csv",
+          "format": "CSV",
+          "size": 26809
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_다나_1K.csv",
+          "format": "CSV",
+          "size": 89561
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_다다_1K.csv",
+          "format": "CSV",
+          "size": 108516
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_다라_1K.csv",
+          "format": "CSV",
+          "size": 977683
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_다마_1K.csv",
+          "format": "CSV",
+          "size": 1048015
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_다바_1K.csv",
+          "format": "CSV",
+          "size": 1299314
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_다사_1K.csv",
+          "format": "CSV",
+          "size": 1224876
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_다아_1K.csv",
+          "format": "CSV",
+          "size": 112109
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_라다_1K.csv",
+          "format": "CSV",
+          "size": 136
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_라라_1K.csv",
+          "format": "CSV",
+          "size": 640327
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_라마_1K.csv",
+          "format": "CSV",
+          "size": 987234
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_라바_1K.csv",
+          "format": "CSV",
+          "size": 1014840
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_라사_1K.csv",
+          "format": "CSV",
+          "size": 883002
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_라아_1K.csv",
+          "format": "CSV",
+          "size": 186933
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_마라_1K.csv",
+          "format": "CSV",
+          "size": 214940
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_마마_1K.csv",
+          "format": "CSV",
+          "size": 811284
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_마바_1K.csv",
+          "format": "CSV",
+          "size": 535640
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_마사_1K.csv",
+          "format": "CSV",
+          "size": 276052
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_마아_1K.csv",
+          "format": "CSV",
+          "size": 8044
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_바사_1K.csv",
+          "format": "CSV",
+          "size": 6930
+         },
+         {
+          "type": "file",
+          "name": "2024년_가구_사사_1K.csv",
+          "format": "CSV",
+          "size": 2416
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "3. 2024년 격자 통계(주택)",
+        "size": 36740708,
+        "file_count": 30,
+        "children": [
+         {
+          "type": "file",
+          "name": "2024년_주택_가다_1K.csv",
+          "format": "CSV",
+          "size": 1915
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_가라_1K.csv",
+          "format": "CSV",
+          "size": 2136
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_가사_1K.csv",
+          "format": "CSV",
+          "size": 17102
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_가아_1K.csv",
+          "format": "CSV",
+          "size": 5824
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_나나_1K.csv",
+          "format": "CSV",
+          "size": 275827
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_나다_1K.csv",
+          "format": "CSV",
+          "size": 43471
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_나라_1K.csv",
+          "format": "CSV",
+          "size": 623936
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_나마_1K.csv",
+          "format": "CSV",
+          "size": 18335
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_나바_1K.csv",
+          "format": "CSV",
+          "size": 347438
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_나사_1K.csv",
+          "format": "CSV",
+          "size": 86315
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_다나_1K.csv",
+          "format": "CSV",
+          "size": 329477
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_다다_1K.csv",
+          "format": "CSV",
+          "size": 382616
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_다라_1K.csv",
+          "format": "CSV",
+          "size": 3126799
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_다마_1K.csv",
+          "format": "CSV",
+          "size": 3426878
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_다바_1K.csv",
+          "format": "CSV",
+          "size": 4556808
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_다사_1K.csv",
+          "format": "CSV",
+          "size": 4704170
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_다아_1K.csv",
+          "format": "CSV",
+          "size": 344075
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_라다_1K.csv",
+          "format": "CSV",
+          "size": 229
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_라라_1K.csv",
+          "format": "CSV",
+          "size": 2196584
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_라마_1K.csv",
+          "format": "CSV",
+          "size": 3213413
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_라바_1K.csv",
+          "format": "CSV",
+          "size": 3255199
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_라사_1K.csv",
+          "format": "CSV",
+          "size": 3012750
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_라아_1K.csv",
+          "format": "CSV",
+          "size": 580690
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_마라_1K.csv",
+          "format": "CSV",
+          "size": 802234
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_마마_1K.csv",
+          "format": "CSV",
+          "size": 2892275
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_마바_1K.csv",
+          "format": "CSV",
+          "size": 1579244
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_마사_1K.csv",
+          "format": "CSV",
+          "size": 861185
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_마아_1K.csv",
+          "format": "CSV",
+          "size": 26678
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_바사_1K.csv",
+          "format": "CSV",
+          "size": 19399
+         },
+         {
+          "type": "file",
+          "name": "2024년_주택_사사_1K.csv",
+          "format": "CSV",
+          "size": 7706
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "4. 2024년 격자통계(사업체, 종사자)",
+        "size": 64698338,
+        "file_count": 116,
+        "children": [
+         {
+          "type": "folder",
+          "name": "사업체(대분류)",
+          "size": 13314318,
+          "file_count": 29,
+          "children": [
+           {
+            "type": "file",
+            "name": "2024년_사업체_가다_1K.csv",
+            "format": "CSV",
+            "size": 872
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_가라_1K.csv",
+            "format": "CSV",
+            "size": 1000
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_가사_1K.csv",
+            "format": "CSV",
+            "size": 5146
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_가아_1K.csv",
+            "format": "CSV",
+            "size": 2472
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_나나_1K.csv",
+            "format": "CSV",
+            "size": 117524
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_나다_1K.csv",
+            "format": "CSV",
+            "size": 12812
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_나라_1K.csv",
+            "format": "CSV",
+            "size": 189036
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_나마_1K.csv",
+            "format": "CSV",
+            "size": 6323
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_나바_1K.csv",
+            "format": "CSV",
+            "size": 88423
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_나사_1K.csv",
+            "format": "CSV",
+            "size": 23154
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_다나_1K.csv",
+            "format": "CSV",
+            "size": 149501
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_다다_1K.csv",
+            "format": "CSV",
+            "size": 136331
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_다라_1K.csv",
+            "format": "CSV",
+            "size": 1040135
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_다마_1K.csv",
+            "format": "CSV",
+            "size": 1173843
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_다바_1K.csv",
+            "format": "CSV",
+            "size": 1775809
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_다사_1K.csv",
+            "format": "CSV",
+            "size": 2405804
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_다아_1K.csv",
+            "format": "CSV",
+            "size": 120539
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_라라_1K.csv",
+            "format": "CSV",
+            "size": 768032
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_라마_1K.csv",
+            "format": "CSV",
+            "size": 1032596
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_라바_1K.csv",
+            "format": "CSV",
+            "size": 971825
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_라사_1K.csv",
+            "format": "CSV",
+            "size": 872839
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_라아_1K.csv",
+            "format": "CSV",
+            "size": 186437
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_마라_1K.csv",
+            "format": "CSV",
+            "size": 443432
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_마마_1K.csv",
+            "format": "CSV",
+            "size": 1087251
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_마바_1K.csv",
+            "format": "CSV",
+            "size": 392177
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_마사_1K.csv",
+            "format": "CSV",
+            "size": 288750
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_마아_1K.csv",
+            "format": "CSV",
+            "size": 9916
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_바사_1K.csv",
+            "format": "CSV",
+            "size": 8444
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체_사사_1K.csv",
+            "format": "CSV",
+            "size": 3895
+           }
+          ]
+         },
+         {
+          "type": "folder",
+          "name": "사업체(중분류)",
+          "size": 18896081,
+          "file_count": 29,
+          "children": [
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_가다_1K.csv",
+            "format": "CSV",
+            "size": 779
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_가라_1K.csv",
+            "format": "CSV",
+            "size": 942
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_가사_1K.csv",
+            "format": "CSV",
+            "size": 5199
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_가아_1K.csv",
+            "format": "CSV",
+            "size": 2609
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_나나_1K.csv",
+            "format": "CSV",
+            "size": 141272
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_나다_1K.csv",
+            "format": "CSV",
+            "size": 12054
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_나라_1K.csv",
+            "format": "CSV",
+            "size": 187266
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_나마_1K.csv",
+            "format": "CSV",
+            "size": 5902
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_나바_1K.csv",
+            "format": "CSV",
+            "size": 88467
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_나사_1K.csv",
+            "format": "CSV",
+            "size": 21789
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_다나_1K.csv",
+            "format": "CSV",
+            "size": 193374
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_다다_1K.csv",
+            "format": "CSV",
+            "size": 177753
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_다라_1K.csv",
+            "format": "CSV",
+            "size": 1230993
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_다마_1K.csv",
+            "format": "CSV",
+            "size": 1389734
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_다바_1K.csv",
+            "format": "CSV",
+            "size": 2587010
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_다사_1K.csv",
+            "format": "CSV",
+            "size": 4873252
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_다아_1K.csv",
+            "format": "CSV",
+            "size": 128407
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_라라_1K.csv",
+            "format": "CSV",
+            "size": 966845
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_라마_1K.csv",
+            "format": "CSV",
+            "size": 1352891
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_라바_1K.csv",
+            "format": "CSV",
+            "size": 1061344
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_라사_1K.csv",
+            "format": "CSV",
+            "size": 999410
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_라아_1K.csv",
+            "format": "CSV",
+            "size": 201039
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_마라_1K.csv",
+            "format": "CSV",
+            "size": 903551
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_마마_1K.csv",
+            "format": "CSV",
+            "size": 1618057
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_마바_1K.csv",
+            "format": "CSV",
+            "size": 380989
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_마사_1K.csv",
+            "format": "CSV",
+            "size": 340375
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_마아_1K.csv",
+            "format": "CSV",
+            "size": 10232
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_바사_1K.csv",
+            "format": "CSV",
+            "size": 9362
+           },
+           {
+            "type": "file",
+            "name": "2024년_사업체중분류_사사_1K.csv",
+            "format": "CSV",
+            "size": 5184
+           }
+          ]
+         },
+         {
+          "type": "folder",
+          "name": "종사자(대분류)",
+          "size": 13433159,
+          "file_count": 29,
+          "children": [
+           {
+            "type": "file",
+            "name": "2024년_종사자_가다_1K.csv",
+            "format": "CSV",
+            "size": 875
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_가라_1K.csv",
+            "format": "CSV",
+            "size": 1007
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_가사_1K.csv",
+            "format": "CSV",
+            "size": 5183
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_가아_1K.csv",
+            "format": "CSV",
+            "size": 2484
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_나나_1K.csv",
+            "format": "CSV",
+            "size": 118314
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_나다_1K.csv",
+            "format": "CSV",
+            "size": 12865
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_나라_1K.csv",
+            "format": "CSV",
+            "size": 190103
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_나마_1K.csv",
+            "format": "CSV",
+            "size": 6342
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_나바_1K.csv",
+            "format": "CSV",
+            "size": 88858
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_나사_1K.csv",
+            "format": "CSV",
+            "size": 23254
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_다나_1K.csv",
+            "format": "CSV",
+            "size": 150832
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_다다_1K.csv",
+            "format": "CSV",
+            "size": 137368
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_다라_1K.csv",
+            "format": "CSV",
+            "size": 1047423
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_다마_1K.csv",
+            "format": "CSV",
+            "size": 1181852
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_다바_1K.csv",
+            "format": "CSV",
+            "size": 1793596
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_다사_1K.csv",
+            "format": "CSV",
+            "size": 2435922
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_다아_1K.csv",
+            "format": "CSV",
+            "size": 121249
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_라라_1K.csv",
+            "format": "CSV",
+            "size": 774714
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_라마_1K.csv",
+            "format": "CSV",
+            "size": 1040410
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_라바_1K.csv",
+            "format": "CSV",
+            "size": 978257
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_라사_1K.csv",
+            "format": "CSV",
+            "size": 879257
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_라아_1K.csv",
+            "format": "CSV",
+            "size": 187626
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_마라_1K.csv",
+            "format": "CSV",
+            "size": 449559
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_마마_1K.csv",
+            "format": "CSV",
+            "size": 1097928
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_마바_1K.csv",
+            "format": "CSV",
+            "size": 394291
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_마사_1K.csv",
+            "format": "CSV",
+            "size": 291158
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_마아_1K.csv",
+            "format": "CSV",
+            "size": 9981
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_바사_1K.csv",
+            "format": "CSV",
+            "size": 8509
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자_사사_1K.csv",
+            "format": "CSV",
+            "size": 3942
+           }
+          ]
+         },
+         {
+          "type": "folder",
+          "name": "종사자(중분류)",
+          "size": 19054780,
+          "file_count": 29,
+          "children": [
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_가다_1K.csv",
+            "format": "CSV",
+            "size": 782
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_가라_1K.csv",
+            "format": "CSV",
+            "size": 944
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_가사_1K.csv",
+            "format": "CSV",
+            "size": 5222
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_가아_1K.csv",
+            "format": "CSV",
+            "size": 2620
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_나나_1K.csv",
+            "format": "CSV",
+            "size": 141962
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_나다_1K.csv",
+            "format": "CSV",
+            "size": 12094
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_나라_1K.csv",
+            "format": "CSV",
+            "size": 188173
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_나마_1K.csv",
+            "format": "CSV",
+            "size": 5915
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_나바_1K.csv",
+            "format": "CSV",
+            "size": 88822
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_나사_1K.csv",
+            "format": "CSV",
+            "size": 21855
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_다나_1K.csv",
+            "format": "CSV",
+            "size": 194674
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_다다_1K.csv",
+            "format": "CSV",
+            "size": 178908
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_다라_1K.csv",
+            "format": "CSV",
+            "size": 1239111
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_다마_1K.csv",
+            "format": "CSV",
+            "size": 1398554
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_다바_1K.csv",
+            "format": "CSV",
+            "size": 2610282
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_다사_1K.csv",
+            "format": "CSV",
+            "size": 4926159
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_다아_1K.csv",
+            "format": "CSV",
+            "size": 129023
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_라라_1K.csv",
+            "format": "CSV",
+            "size": 974083
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_라마_1K.csv",
+            "format": "CSV",
+            "size": 1363016
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_라바_1K.csv",
+            "format": "CSV",
+            "size": 1067776
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_라사_1K.csv",
+            "format": "CSV",
+            "size": 1005638
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_라아_1K.csv",
+            "format": "CSV",
+            "size": 202170
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_마라_1K.csv",
+            "format": "CSV",
+            "size": 913824
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_마마_1K.csv",
+            "format": "CSV",
+            "size": 1632667
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_마바_1K.csv",
+            "format": "CSV",
+            "size": 382839
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_마사_1K.csv",
+            "format": "CSV",
+            "size": 342735
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_마아_1K.csv",
+            "format": "CSV",
+            "size": 10282
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_바사_1K.csv",
+            "format": "CSV",
+            "size": 9415
+           },
+           {
+            "type": "file",
+            "name": "2024년_종사자중분류_사사_1K.csv",
+            "format": "CSV",
+            "size": 5235
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "folder",
+      "name": "2. 경계",
+      "size": 16716830,
+      "file_count": 150,
+      "children": [
+       {
+        "type": "folder",
+        "name": "grid_가다",
+        "size": 5996,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_가다_1K.shp",
+          "format": "SHP",
+          "size": 5996,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_가라",
+        "size": 8011,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_가라_1K.shp",
+          "format": "SHP",
+          "size": 8011,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_가사",
+        "size": 15916,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_가사_1K.shp",
+          "format": "SHP",
+          "size": 15916,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_가아",
+        "size": 4136,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_가아_1K.shp",
+          "format": "SHP",
+          "size": 4136,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_나나",
+        "size": 96206,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_나나_1K.shp",
+          "format": "SHP",
+          "size": 96206,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_나다",
+        "size": 62571,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_나다_1K.shp",
+          "format": "SHP",
+          "size": 62571,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_나라",
+        "size": 430076,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_나라_1K.shp",
+          "format": "SHP",
+          "size": 430076,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_나마",
+        "size": 29556,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_나마_1K.shp",
+          "format": "SHP",
+          "size": 29556,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_나바",
+        "size": 165336,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_나바_1K.shp",
+          "format": "SHP",
+          "size": 165336,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_나사",
+        "size": 69701,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_나사_1K.shp",
+          "format": "SHP",
+          "size": 69701,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_다나",
+        "size": 177426,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_다나_1K.shp",
+          "format": "SHP",
+          "size": 177426,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_다다",
+        "size": 202846,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_다다_1K.shp",
+          "format": "SHP",
+          "size": 202846,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_다라",
+        "size": 1427501,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_다라_1K.shp",
+          "format": "SHP",
+          "size": 1427501,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_다마",
+        "size": 1387821,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_다마_1K.shp",
+          "format": "SHP",
+          "size": 1387821,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_다바",
+        "size": 1461601,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_다바_1K.shp",
+          "format": "SHP",
+          "size": 1461601,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_다사",
+        "size": 1335276,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_다사_1K.shp",
+          "format": "SHP",
+          "size": 1335276,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_다아",
+        "size": 276626,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_다아_1K.shp",
+          "format": "SHP",
+          "size": 276626,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_라다",
+        "size": 4601,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_라다_1K.shp",
+          "format": "SHP",
+          "size": 4601,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_라라",
+        "size": 953356,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_라라_1K.shp",
+          "format": "SHP",
+          "size": 953356,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_라마",
+        "size": 1550881,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_라마_1K.shp",
+          "format": "SHP",
+          "size": 1550881,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_라바",
+        "size": 1550881,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_라바_1K.shp",
+          "format": "SHP",
+          "size": 1550881,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_라사",
+        "size": 1550881,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_라사_1K.shp",
+          "format": "SHP",
+          "size": 1550881,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_라아",
+        "size": 634831,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_라아_1K.shp",
+          "format": "SHP",
+          "size": 634831,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_마라",
+        "size": 284531,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_마라_1K.shp",
+          "format": "SHP",
+          "size": 284531,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_마마",
+        "size": 1197636,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_마마_1K.shp",
+          "format": "SHP",
+          "size": 1197636,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_마바",
+        "size": 1126956,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_마바_1K.shp",
+          "format": "SHP",
+          "size": 1126956,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_마사",
+        "size": 674201,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_마사_1K.shp",
+          "format": "SHP",
+          "size": 674201,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_마아",
+        "size": 12506,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_마아_1K.shp",
+          "format": "SHP",
+          "size": 12506,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_바사",
+        "size": 13436,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_바사_1K.shp",
+          "format": "SHP",
+          "size": 13436,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "grid_사사",
+        "size": 5531,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "grid_사사_1K.shp",
+          "format": "SHP",
+          "size": 5531,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "folder",
+      "name": "3. 코드집",
+      "size": 204798,
+      "file_count": 4,
+      "children": [
+       {
+        "type": "file",
+        "name": "1. 행정구역별 격자코드 매핑(adm_grid_mapping).xlsx",
+        "format": "XLSX",
+        "size": 21547
+       },
+       {
+        "type": "file",
+        "name": "2. 제공용 코드(statistics_code).xlsx",
+        "format": "XLSX",
+        "size": 82573
+       },
+       {
+        "type": "file",
+        "name": "3. 통계자료 이용안내(statistics_guide).hwpx",
+        "format": "HWPX",
+        "size": 51579
+       },
+       {
+        "type": "file",
+        "name": "4. 공간정보 설계서(db_schema).hwpx",
+        "format": "HWPX",
+        "size": 49099
+       }
+      ]
+     },
+     {
+      "type": "folder",
+      "name": "4. (참고1) SGIS 소지역 통계 이용매뉴얼",
+      "size": 43043961,
+      "file_count": 2,
+      "children": [
+       {
+        "type": "file",
+        "name": "SGIS 소지역 통계 이용매뉴얼(영문).hwpx",
+        "format": "HWPX",
+        "size": 30651950
+       },
+       {
+        "type": "file",
+        "name": "SGIS 소지역 통계 이용매뉴얼(한글).hwpx",
+        "format": "HWPX",
+        "size": 12392011
+       }
+      ]
+     },
+     {
+      "type": "file",
+      "name": "5. (참고2) SGIS 소지역 통계 분석사례집.hwpx",
+      "format": "HWPX",
+      "size": 32980296
+     }
+    ],
+    "note": "2024 1km 격자 통계·경계 (전국)"
+   },
+   {
+    "type": "folder",
+    "name": "국가데이터처_SGIS 행정구역 통계 및 경계_1KM_20250630",
+    "size": 425976896,
+    "file_count": 41,
+    "children": [
+     {
+      "type": "folder",
+      "name": "1. 통계",
+      "size": 30101170,
+      "file_count": 19,
+      "children": [
+       {
+        "type": "folder",
+        "name": "1.2024년 행정구역 통계(인구)",
+        "size": 8916394,
+        "file_count": 7,
+        "children": [
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_성연령별인구.csv",
+          "format": "CSV",
+          "size": 7933680
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_인구총괄(노년부양비).csv",
+          "format": "CSV",
+          "size": 121197
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_인구총괄(노령화지수).csv",
+          "format": "CSV",
+          "size": 125215
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_인구총괄(유년부양비).csv",
+          "format": "CSV",
+          "size": 119341
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_인구총괄(인구밀도).csv",
+          "format": "CSV",
+          "size": 126832
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_인구총괄(총인구).csv",
+          "format": "CSV",
+          "size": 369208
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_인구총괄(평균나이).csv",
+          "format": "CSV",
+          "size": 120921
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "2.2024년 행정구역 통계(가구)",
+        "size": 938970,
+        "file_count": 2,
+        "children": [
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_가구총괄.csv",
+          "format": "CSV",
+          "size": 239187
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_세대구성별가구.csv",
+          "format": "CSV",
+          "size": 699783
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "3.2024년 행정구역 통계(주택)",
+        "size": 4148246,
+        "file_count": 4,
+        "children": [
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_건축년도별주택.csv",
+          "format": "CSV",
+          "size": 2269383
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_연건평별주택.csv",
+          "format": "CSV",
+          "size": 1101159
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_주택유형별주택.csv",
+          "format": "CSV",
+          "size": 655705
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_주택총괄_총주택(거처)수.csv",
+          "format": "CSV",
+          "size": 121999
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "4.2024년 행정구역 통계(사업체,종사자)",
+        "size": 16097560,
+        "file_count": 6,
+        "children": [
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_산업분류별(11차_대분류)_사업체수.csv",
+          "format": "CSV",
+          "size": 2033642
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_산업분류별(11차_대분류)_종사자수.csv",
+          "format": "CSV",
+          "size": 2215815
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_산업분류별(11차_대분류)_총괄사업체수.csv",
+          "format": "CSV",
+          "size": 120351
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_산업분류별(11차_대분류)_총괄종사자수.csv",
+          "format": "CSV",
+          "size": 122166
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_산업분류별(11차_중분류)_사업체수.csv",
+          "format": "CSV",
+          "size": 5534819
+         },
+         {
+          "type": "file",
+          "name": "2025년기준_2024년_산업분류별(11차_중분류)_종사자수.csv",
+          "format": "CSV",
+          "size": 6070767
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "folder",
+      "name": "2. 경계",
+      "size": 319646660,
+      "file_count": 15,
+      "children": [
+       {
+        "type": "folder",
+        "name": "1. 2025년 2분기 기준 시도 경계",
+        "size": 86989782,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "bnd_sido_00_2025_2Q.shp",
+          "format": "SHP",
+          "size": 86989782,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "2. 2025년 2분기 기준 시군구 경계",
+        "size": 97475438,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "bnd_sigungu_00_2025_2Q.shp",
+          "format": "SHP",
+          "size": 97475438,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       },
+       {
+        "type": "folder",
+        "name": "3. 2025년 2분기 기준 행정동 경계",
+        "size": 135181440,
+        "file_count": 5,
+        "children": [
+         {
+          "type": "file",
+          "name": "bnd_dong_00_2025_2Q.shp",
+          "format": "SHP",
+          "size": 135181440,
+          "file_count": 5,
+          "parts": [
+           "cpg",
+           "dbf",
+           "prj",
+           "shp",
+           "shx"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "folder",
+      "name": "3. 코드집",
+      "size": 204799,
+      "file_count": 4,
+      "children": [
+       {
+        "type": "file",
+        "name": "1. 행정구역별 격자코드 매핑(adm_grid_mapping).xlsx",
+        "format": "XLSX",
+        "size": 21547
+       },
+       {
+        "type": "file",
+        "name": "2. 제공용 코드(statistics_code).xlsx",
+        "format": "XLSX",
+        "size": 82573
+       },
+       {
+        "type": "file",
+        "name": "3. 통계자료 이용안내(statistics_guide).hwpx",
+        "format": "HWPX",
+        "size": 51579
+       },
+       {
+        "type": "file",
+        "name": "4. 공간정보 설계서(db_schema).hwpx",
+        "format": "HWPX",
+        "size": 49100
+       }
+      ]
+     },
+     {
+      "type": "folder",
+      "name": "4. (참고1) SGIS 소지역 통계 이용매뉴얼",
+      "size": 43043961,
+      "file_count": 2,
+      "children": [
+       {
+        "type": "file",
+        "name": "SGIS 소지역 통계 이용매뉴얼(영문).hwpx",
+        "format": "HWPX",
+        "size": 30651950
+       },
+       {
+        "type": "file",
+        "name": "SGIS 소지역 통계 이용매뉴얼(한글).hwpx",
+        "format": "HWPX",
+        "size": 12392011
+       }
+      ]
+     },
+     {
+      "type": "file",
+      "name": "5. (참고2) SGIS 소지역 통계 분석사례집.hwpx",
+      "format": "HWPX",
+      "size": 32980306
+     }
+    ],
+    "note": "2024 행정구역 통계 · 2025 2Q 경계 (전국)"
+   },
+   {
+    "type": "folder",
+    "name": "대구_GIS건물통합정보",
+    "size": 766855386,
+    "file_count": 5,
+    "children": [
+     {
+      "type": "file",
+      "name": "AL_D010_27_20260809.shp",
+      "format": "SHP",
+      "size": 766855386,
+      "file_count": 5,
+      "parts": [
+       "dbf",
+       "fix",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     }
+    ],
+    "note": "건물 폴리곤 382,697 · EPSG:5186 · 컬럼 익명"
+   },
+   {
+    "type": "folder",
+    "name": "대구_개별공시지가공간정보",
+    "size": 729572963,
+    "file_count": 5,
+    "children": [
+     {
+      "type": "file",
+      "name": "AL_D150_27_20260526.shp",
+      "format": "SHP",
+      "size": 729572963,
+      "file_count": 5,
+      "parts": [
+       "dbf",
+       "fix",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     }
+    ],
+    "note": "필지 공시지가 785,149 · EPSG:5186 · 컬럼 익명"
+   },
+   {
+    "type": "folder",
+    "name": "대구_대형마트",
+    "size": 19966,
+    "file_count": 5,
+    "children": [
+     {
+      "type": "file",
+      "name": "대형마트.shp",
+      "format": "SHP",
+      "size": 19966,
+      "file_count": 5,
+      "parts": [
+       "cpg",
+       "dbf",
+       "prj",
+       "shp",
+       "shx"
+      ]
+     }
+    ],
+    "note": "대형마트 포인트 19 · EPSG:5187"
+   },
+   {
+    "type": "file",
+    "name": "대구광역시_시내버스 정류소 위치정보_20250903.csv",
+    "format": "CSV",
+    "size": 493646,
+    "note": "버스정류소 3,981 · 경위도 · utf-8-sig"
+   },
+   {
+    "type": "file",
+    "name": "대구교통공사_역주소 및 전화번호_20250115.csv",
+    "format": "CSV",
+    "size": 9832,
+    "note": "도시철도역 94 · 좌표 없음 (지오코딩 필요)"
+   },
+   {
+    "type": "file",
+    "name": "생활_대규모점포_대구광역시.csv",
+    "format": "CSV",
+    "size": 63437,
+    "note": "대규모점포 인허가 232 · EPSG:5174 · cp949"
+   },
+   {
+    "type": "file",
+    "name": "소상공인시장진흥공단_상가(상권)정보_20260630.zip",
+    "format": "ZIP",
+    "size": 352699739,
+    "children": [
+     {
+      "type": "entry",
+      "name": "[필독]파일열람방법.txt",
+      "format": "TXT",
+      "size": 1011
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_강원_202606.csv",
+      "format": "CSV",
+      "size": 62582792
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_경기_202606.csv",
+      "format": "CSV",
+      "size": 368502053
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_경남_202606.csv",
+      "format": "CSV",
+      "size": 94792849
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_경북_202606.csv",
+      "format": "CSV",
+      "size": 78004984
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_대구_202606.csv",
+      "format": "CSV",
+      "size": 63309879
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_대전_202606.csv",
+      "format": "CSV",
+      "size": 43012055
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_부산_202606.csv",
+      "format": "CSV",
+      "size": 86867744
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_서울_202606.csv",
+      "format": "CSV",
+      "size": 301889640
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_세종_202606.csv",
+      "format": "CSV",
+      "size": 9912521
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_울산_202606.csv",
+      "format": "CSV",
+      "size": 28962806
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_인천_202606.csv",
+      "format": "CSV",
+      "size": 75353122
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_전남광주_202606.csv",
+      "format": "CSV",
+      "size": 103015803
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_전북_202606.csv",
+      "format": "CSV",
+      "size": 57408247
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_제주_202606.csv",
+      "format": "CSV",
+      "size": 33597481
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_충남_202606.csv",
+      "format": "CSV",
+      "size": 68319780
+     },
+     {
+      "type": "entry",
+      "name": "소상공인시장진흥공단_상가(상권)정보_충북_202606.csv",
+      "format": "CSV",
+      "size": 52075833
+     }
+    ],
+    "note": "시도별 상가업소 · 대구 118,357 · 압축 해제 없이 읽음"
+   },
+   {
+    "type": "file",
+    "name": "식품_일반음식점_대구광역시.csv",
+    "format": "CSV",
+    "size": 29716736,
+    "note": "일반음식점 인허가 97,096 (폐업 포함) · EPSG:5174 · cp949"
+   }
+  ]
+ }
+}

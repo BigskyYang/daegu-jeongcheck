@@ -4,7 +4,7 @@
 //
 // 라벨·임계값·격자수·유형정의는 meta.json 에서 읽는다. 색만 palette.js.
 
-import { TYPE_PALETTE, CLASS_PALETTE, RATE_PALETTE, NULL_COLOR } from './palette.js'
+import { TYPE_PALETTE, CLASS_PALETTE, RATE_PALETTE, NULL_COLOR, OVERVIEW_COLOR } from './palette.js'
 
 const K = (v) => (v == null ? 'null' : String(v))
 
@@ -35,6 +35,16 @@ export function buildLayers(meta, options = {}) {
   })
 
   return [
+    {
+      id: 'overview',
+      label: '분석 가능 범위',
+      description: 'analysis_target=true인 500m 격자의 공간 범위',
+      threshold: null,
+      colorOf: () => OVERVIEW_COLOR,
+      tallyKey: () => 'target',
+      style: { color: '#8fa69a', weight: 0.35, fillOpacity: 0.42 },
+      swatches: [{ key: 'target', label: '분석 가능 격자', color: OVERVIEW_COLOR }],
+    },
     {
       id: 'type',
       label: '유형',

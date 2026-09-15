@@ -28,6 +28,9 @@ export const RATE_PALETTE = {
 // null = "미관측/비적용" — 0 과 구분되는 별도 색
 export const NULL_COLOR = '#9aa0a6'
 
+// 분석 전 REQUEST 지도: 결과 등급을 드러내지 않는 단일 색
+export const OVERVIEW_COLOR = '#d7e6dc'
+
 // analysis_target=false 격자 (토글 on 일 때만 렌더)
 export const NONTARGET_STYLE = {
   color: '#bdbdbd',
