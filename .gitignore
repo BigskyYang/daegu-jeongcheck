@@ -243,3 +243,7 @@ node_modules/
 /backend/.env
 /backend/.pytest_cache/
 /backend/**/__pycache__/
+
+# 로컬 분석 점검 산출물과 외부 디자인 참고 자료 (미커밋)
+/analysis/
+/docs/design-reference/
