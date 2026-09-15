@@ -1,0 +1,567 @@
+# 정Check AI 연동 인계서 (FE ↔ AI 계약)
+
+작성일: 2026-09-15 · 작성: FE 담당 · 대상: AI 개발 담당(및 그가 쓰는 AI 코딩 도구)
+
+> **AI 코딩 도구에게**: 이 문서는 통째로 컨텍스트에 넣는 용도로 썼다. §3(교체 구조), §4(SSE 계약), §5·§6(JSON 스키마), §7(도구), §9(도메인 규칙)이 **구현 시 반드시 지킬 계약**이다. 계약을 바꿔야 하면 코드보다 이 문서를 먼저 고치고 FE 담당에게 알린다. 모르는 값은 추정하지 말고 `확인 필요`로 둔다.
+
+---
+
+## 0. 한 줄 요약
+
+- 별도 백엔드 없이 **Vite 개발 서버(Node) 안의 미들웨어**가 Claude API를 호출한다. `npm run dev` 하나로 화면 + AI가 같이 뜬다.
+- AI는 **판단·계획·설명**만 한다. 화면에 나오는 **숫자는 전부 도구(tool)가 실제 JSON에서 계산**한다.
+- AI의 진행은 **SSE 이벤트**로 흘려보낸다. FE는 지금 이 이벤트 형식으로 **가짜(mock) 이벤트**를 먼저 만들어 화면을 완성해 두고, AI 담당이 `live` 구현을 끝내면 **환경변수 하나로 갈아끼운다.**
+- 녹화용으로 실제 AI 실행 결과를 **녹화 파일로 저장 → 재생(replay)** 할 수 있어야 한다.
+
+---
+
+## 1. 시연 시나리오 (시작 → 끝)
+
+대표 질문: **"대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘."**
+
+| # | 단계(상단 막대) | 사용자 행동 | 화면 | AI 호출 | 주요 이벤트 |
+|---|---|---|---|---|---|
+| 1 | 정책 탐색 | 질문 입력 → `분석` | 시작 화면(연초록, 한 줄 입력창) | 없음 | – |
+| 2 | (해석 로딩) | 기다림 | 왼쪽 대화에 **진행 상태 목록이 실시간으로 쌓임** | `POST /api/ai/plan` | `status` 여러 개, `message_delta` |
+| 3 | 분석 계획 확인 | 항목별 대체안 선택 → `승인` 또는 `요청 수정` | 왼쪽: 계획 요약 카드 + 승인 버튼 / 오른쪽: 계획 보고서 | (plan 스트림 종료) | `plan` 1회, `run_completed` |
+| 4 | 분석 실행 | 기다림 | 왼쪽: 실행 진행 상태 / 오른쪽: 결과물이 생기는 대로 탭 추가 | `POST /api/ai/execute` | `status`, `artifact` 여러 개 |
+| 5 | 결과 검토 | 탭 전환(보고서·그래프·지도) | 오른쪽 결과물 패널. **지도는 AI가 map 결과물을 만든 경우에만** | (execute 스트림 종료) | `run_completed` |
+| 6 | 내보내기 | CSV / 보고서(.md) 받기 | FE가 artifact와 plan으로 파일 생성 | 없음 | – |
+
+화면 배치(FE 담당): **왼쪽 = 대화·진행 상태·계획 카드**, **오른쪽 = 결과물 탭(보고서 / 그래프 / 지도 / 표)**. 상단 단계 막대는 유지.
+
+후속 질문(결과를 보고 "+5%p만 다시 보여줘" 등)은 **1차 범위에서 미지원(확인 필요)**. §4의 요청 본문에 `history` 자리만 비워 둔다.
+
+---
+
+## 2. 역할 분담
+
+| 영역 | FE 담당(나) | AI 담당(팀원) |
+|---|---|---|
+| 화면 | 대화 UI, 진행 상태 목록, 계획 카드·승인, 결과물 탭, 차트·지도 렌더링, CSV·md 내보내기 | – |
+| 클라이언트 어댑터 | `web/src/ai/client.js` (mock / replay / live 전환) | – |
+| mock 데이터 | `web/src/ai/fixtures/*.json` (계약 형식의 가짜 이벤트) | 형식 검토 |
+| 서버 | – | `web/ai/**` (Vite 미들웨어, Claude 호출, 도구 구현, 검증) |
+| 도메인 지식 파일 | 내용 검토 | `web/ai/knowledge/*.json` 작성(§8) |
+| 녹화 | replay 재생 | live 실행 시 녹화 파일 저장 |
+| 공유 파일 | `web/vite.config.js`에 플러그인 1줄 등록은 **서로 알리고** 수정 | |
+
+**AI 담당이 건드리지 않는 것**: `data/`, `data_processed/`, `web/public/data/*.json`(읽기 전용), `web/src/**`(FE 코드).
+
+---
+
+## 3. 교체 구조 (mock → live)
+
+```
+web/
+├─ src/ai/                      ← FE 소유
+│  ├─ client.js                 # startPlan / startExecute (모드별 구현 선택)
+│  ├─ sse.js                    # fetch + ReadableStream 로 SSE 파싱 (POST 라서 EventSource 불가)
+│  ├─ fixtures/
+│  │  ├─ plan.representative.json
+│  │  └─ execute.representative.json
+│  └─ schema.js                 # §5·§6 스키마의 FE 측 최소 검증
+├─ ai/                          ← AI 담당 소유 (Node 전용, 브라우저 번들에 포함 금지)
+│  ├─ vitePlugin.js             # configureServer 로 /api/ai/* 등록
+│  ├─ routes/plan.js            # POST /api/ai/plan
+│  ├─ routes/execute.js         # POST /api/ai/execute
+│  ├─ agent/loop.js             # Claude 스트리밍 + 도구 루프 → 이벤트 방출
+│  ├─ agent/systemPrompt.js     # §9 규칙
+│  ├─ tools/*.js                # §7 도구 구현
+│  ├─ data/load.js              # public/data JSON 1회 로드·캐시
+│  ├─ schema/plan.schema.json   # §5
+│  ├─ schema/artifact.schema.json # §6
+│  ├─ knowledge/data_catalog.json # §8.3
+│  ├─ knowledge/limitations.json  # §8.4
+│  └─ recordings/               # 녹화 원본 (gitignore 권장)
+├─ public/ai-recordings/        # 재생용으로 골라 복사한 녹화 (커밋 가능)
+└─ .env.local                   # ANTHROPIC_API_KEY (이미 *.local 로 gitignore 됨)
+```
+
+### 3.1 FE 어댑터 인터페이스 (AI 담당은 이 동작만 맞추면 된다)
+
+```js
+// web/src/ai/client.js  (FE 소유 — 참고용 시그니처)
+// onEvent 는 §4.3 이벤트 객체를 순서대로 받는다. signal 로 취소한다.
+export function startPlan({ query, attachments = [] }, { onEvent, signal }) {}
+export function startExecute({ plan, decisions }, { onEvent, signal }) {}
+```
+
+| `VITE_AI_MODE` | 동작 |
+|---|---|
+| `mock` (기본) | `fixtures/*.json`의 이벤트를 `t`(ms) 간격대로 재생 |
+| `replay` | `public/ai-recordings/<파일>`을 같은 방식으로 재생. 파일명은 `VITE_AI_REPLAY_PLAN`, `VITE_AI_REPLAY_EXECUTE` |
+| `live` | `POST /api/ai/plan`, `/api/ai/execute` SSE를 그대로 전달 |
+
+**세 모드 모두 onEvent 에 똑같은 객체가 들어온다.** 그래서 AI 담당의 live 구현이 계약을 지키면 FE 코드는 바뀌지 않는다.
+
+---
+
+## 4. HTTP / SSE 계약
+
+### 4.1 엔드포인트
+
+| 메서드·경로 | 요청 본문 | 응답 |
+|---|---|---|
+| `GET /api/ai/health` | – | `{"ok":true,"mode":"live","model":"claude-opus-5"}` |
+| `POST /api/ai/plan` | `{"query": string, "attachments": [{"name":string,"type":string}], "history": [] , "record": boolean}` | `text/event-stream` |
+| `POST /api/ai/execute` | `{"plan": Plan, "decisions": {"<data_need_id>": "accept"\|"use_substitute"\|"exclude"}, "record": boolean}` | `text/event-stream` |
+
+- 서버는 **무상태**로 둔다. execute 는 FE가 보낸 `plan`을 **다시 스키마 검증**한 뒤 실행한다.
+- `attachments`는 이름·형식만 온다(실제 업로드 없음). AI는 "첨부 내용은 분석에 쓰지 않았다"고 밝힌다.
+- `record: true`면 이벤트 전체를 `web/ai/recordings/<phase>-<YYYYMMDD-HHmmss>.json`에 §11 형식으로 저장한다.
+
+### 4.2 SSE 프레이밍
+
+```
+event: status
+data: {"v":1,"run_id":"r_20260915_143012_ab12","seq":3,"t":1840,"type":"status", ...}
+
+```
+
+- 한 이벤트 = `event:` 줄 + `data:` 한 줄(JSON 한 줄) + 빈 줄.
+- 응답 헤더: `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache`, `Connection: keep-alive`.
+- 15초마다 `: ping` 주석 줄로 연결 유지.
+- 클라이언트가 연결을 끊으면(취소) Claude 스트림도 중단한다.
+
+### 4.3 이벤트 타입 (모든 이벤트 공통 필드: `v`, `run_id`, `seq`(0부터 증가), `t`(실행 시작 후 ms), `type`)
+
+| type | 추가 필드 | 언제 | FE 표시 |
+|---|---|---|---|
+| `run_started` | `phase: "plan"\|"execute"`, `query` | 맨 처음 1회 | 로딩 시작 |
+| `status` | `step: {id, label, state, detail?, tool?}` · `state: "running"\|"done"\|"warn"\|"error"` | 도구 호출 시작/종료, 주요 판단 단계 | 진행 목록 한 줄 (같은 `id`는 갱신) |
+| `message_delta` | `text` | AI가 사용자에게 하는 말(스트리밍) | 대화 말풍선에 이어 붙임 |
+| `plan` | `plan: Plan` (§5) | plan 단계에서 **정확히 1회** | 계획 카드 + 계획 보고서 |
+| `artifact` | `artifact: Artifact` (§6) | execute 단계에서 결과물이 완성될 때마다 | 오른쪽 탭 추가 |
+| `run_completed` | `phase`, `usage?: {input_tokens, output_tokens}` | 정상 종료 1회 | 로딩 종료 |
+| `error` | `code: "upstream"\|"tool"\|"validation"\|"refusal"\|"aborted"`, `message`, `retryable: boolean` | 실패 시(이후 스트림 종료) | 오류 말풍선 + 재시도 버튼 |
+
+**`status.label` 작성 규칙** (시연에서 가장 눈에 띄는 부분):
+- 사용자 언어로 짧게: `보유 자료 확인`, `데이터 사전 확인`, `데이터 한계 확인`, `격자 집계`, `새 축 계산`, `그래프 생성`, `지도 레이어 준비`, `계획 정리`, `보고서 작성`.
+- `detail`에는 **도구 결과에서 나온 실제 숫자**를 쓴다. 예: `원본 파일 625개 · 생성 자료 8개`, `분석 대상 833격자 중 값 없음 84`.
+- 도구 이름·JSON·영어 로그를 그대로 노출하지 않는다.
+
+### 4.4 이벤트 예시 (plan 단계, 요약)
+
+```jsonl
+{"v":1,"run_id":"r1","seq":0,"t":0,"type":"run_started","phase":"plan","query":"대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘."}
+{"v":1,"run_id":"r1","seq":1,"t":420,"type":"status","step":{"id":"s1","label":"보유 자료 확인","state":"running","tool":"get_data_inventory"}}
+{"v":1,"run_id":"r1","seq":2,"t":980,"type":"status","step":{"id":"s1","label":"보유 자료 확인","state":"done","detail":"원본 파일 625개 · 생성 자료 8개"}}
+{"v":1,"run_id":"r1","seq":3,"t":1010,"type":"status","step":{"id":"s2","label":"데이터 한계 확인","state":"running","tool":"get_data_limitations"}}
+{"v":1,"run_id":"r1","seq":4,"t":1500,"type":"status","step":{"id":"s2","label":"데이터 한계 확인","state":"warn","detail":"실제 결제액 없음 → 대리지표 필요"}}
+{"v":1,"run_id":"r1","seq":5,"t":6200,"type":"message_delta","text":"요청을 이렇게 이해했습니다. "}
+{"v":1,"run_id":"r1","seq":9,"t":9100,"type":"plan","plan":{"schema_version":"plan.v1","...":"§5"}}
+{"v":1,"run_id":"r1","seq":10,"t":9120,"type":"run_completed","phase":"plan","usage":{"input_tokens":0,"output_tokens":0}}
+```
+
+---
+
+## 5. Plan 스키마 (`plan.v1`)
+
+AI는 plan 단계 마지막에 **`submit_plan` 도구(strict)** 로 이 객체를 제출한다. 서버는 JSON Schema로 검증하고, 실패하면 모델에 오류를 돌려 재제출시키거나(최대 2회) `error(code:"validation")`를 보낸다.
+
+```ts
+type Plan = {
+  schema_version: "plan.v1";
+  query: string;
+  in_scope: boolean;                       // 전부 범위 밖이면 false (§9)
+  understanding: {
+    summary: string;                       // 2~3문장. "…하는 요청으로 이해했습니다."
+    goal: string;                          // 예: "추가 캐시백 차등 적용의 우선 검토 후보 격자 찾기"
+    region: string;                        // 예: "대구광역시"
+    spatial_unit: string;                  // 예: "SGIS 500m 격자"
+    target_rule: string;                   // 예: "대구 내부 & 점포 10개 이상 (833격자)"
+    time_basis: string;                    // 예: "SGIS 2024 · 상가정보 2026-06-30 · 인허가 2026-09-07"
+  };
+  assumptions: string[];                   // 질문이 모호해 AI가 가정한 것
+  data_needs: DataNeed[];
+  axes: AxisPlan[];
+  deliverables: Deliverable[];
+  out_of_scope: { request: string; reason: string }[];
+  execution_steps: { id: string; label: string }[];   // execute 로딩에 보여줄 예정 단계
+  caveat_summary: string;                  // 정성적 신뢰도 요약. 숫자 점수 금지
+};
+
+type DataNeed = {
+  id: string;                              // "need_payment"
+  need: string;                            // "격자별 결제 규모"
+  fit: "suitable" | "partial" | "substitute" | "unavailable";
+  sources: SourceRef[];                    // 실제로 쓸 자료 (fit=unavailable 이면 빈 배열)
+  reason: string;                          // 판정 이유 한 줄
+  substitute?: { label: string; sources: SourceRef[]; caveat: string };
+  warnings: { level: "info" | "caution" | "high"; text: string; evidence: string }[]; // evidence 예: "DATA_INVENTORY C-15"
+  decision_required: boolean;              // 사용자 선택이 필요한가
+  default_decision: "accept" | "use_substitute" | "exclude";
+};
+
+type SourceRef = {
+  kind: "raw" | "generated";               // raw = data/ 원본(보유 자료), generated = 분석 산출물(생성 자료)
+  ref: string;                             // raw: data/ 상대경로 · generated: "meta.axis_definitions.axis3" 또는 "metrics.store_cnt"
+  label: string;                           // 사람이 읽는 이름
+};
+
+type AxisPlan = {
+  id: string;                              // 기존: "axis1".."axis4" · 신규: "new_<slug>"
+  name: string;                            // "경쟁 압력"
+  status: "existing" | "new";
+  role: "priority_tier" | "within_type_sort" | "typology" | "descriptive";
+  formula_display: string;                 // "store_cnt / (pop_2024 + emp_2024)"
+  spec?: AxisSpec;                         // status=new 일 때 필수 (§7 compute_axis 입력과 동일)
+  null_rule: string;                       // "분모가 0이거나 입력 중 하나라도 null 이면 null"
+};
+
+type Deliverable = {
+  id: string;
+  kind: "report" | "chart" | "map" | "table";
+  title: string;
+  purpose: string;                         // 왜 필요한가
+};
+```
+
+### 5.1 fit 판정 기준 (임의 판단 금지, 근거 필수)
+
+| fit | 기준 | 예 |
+|---|---|---|
+| `suitable` | 필요한 개념을 직접 측정한 필드가 있고 알려진 한계가 결론을 바꾸지 않음 | 최근 3년 폐업 수 → `permit_closed_3y` |
+| `partial` | 필드는 있으나 결측·마스킹·커버리지 한계가 결론에 영향 | 사업체 수 → `biz_2024` (0에 마스킹 섞임, C-15) |
+| `substitute` | 원하는 개념의 데이터가 없어 다른 지표로 대신 | 결제 규모 → 가맹 가능 점포 수 |
+| `unavailable` | 쓸 수 있는 자료도 대체도 없음 | 유동인구, 캐시백 효과 |
+
+- `warnings[].evidence`는 `docs/` 문서의 절·항목 번호를 쓴다. 근거를 못 찾으면 `"확인 필요"`.
+- **신뢰도를 숫자(%, 점수)로 만들지 않는다.** 등급 + 이유만 쓴다.
+
+---
+
+## 6. Artifact 스키마 (`artifact.v1`)
+
+execute 단계에서 **서버가** 도구 결과로 artifact를 조립해 `artifact` 이벤트로 보낸다. **AI가 data 배열이나 숫자를 직접 쓰지 않는다.**
+
+```ts
+type Artifact =
+  | { schema_version: "artifact.v1"; id: string; kind: "report"; title: string;
+      markdown: string;                    // AI 작성. 숫자는 facts 에 있는 값만 인용
+      facts: { id: string; label: string; value: number | string | null; unit?: string; source_call_id: string }[] }
+  | { schema_version: "artifact.v1"; id: string; kind: "chart"; title: string;
+      chart: {
+        type: "bar" | "stacked_bar" | "line" | "histogram";
+        x: { field: string; label: string };
+        y: { field: string; label: string; unit?: string };
+        series?: { field: string; label: string };
+        data: Record<string, number | string | null>[];   // 서버가 계산
+      };
+      notes: string[];                     // 해석 주의(예: "값 없음 84격자 제외")
+      source: { tool: string; call_id: string; input: unknown } }
+  | { schema_version: "artifact.v1"; id: string; kind: "map"; title: string;
+      layer:
+        | { type: "builtin"; id: "overview" | "type" | "axis1" | "axis3" | "axis4" | "rate" }
+        | { type: "axis"; axis_id: string; bins: number[];                 // 서버가 분위수로 계산
+            values: Record<string, number | null> };                       // grid_cd → 값 (분석 대상만)
+      notes: string[] }
+  | { schema_version: "artifact.v1"; id: string; kind: "table"; title: string;
+      columns: { key: string; label: string; unit?: string }[];
+      rows: Record<string, number | string | null>[];
+      download_name: string };
+```
+
+- `builtin` 레이어 id는 FE `web/src/layers.js`에 이미 있는 것만 쓴다(`overview`, `type`, `axis1`, `axis3`, `axis4`, `rate`).
+- `null`은 그대로 보낸다. FE가 "값 없음"으로 따로 표시한다.
+- 보고서 `markdown`에서 facts에 없는 숫자가 보이면 서버가 `status(state:"warn")`로 알린다(간단한 정규식 대조로 충분).
+
+---
+
+## 7. 도구 목록 (서버 실행, 전부 읽기 전용)
+
+모든 도구는 `strict: true`, `additionalProperties: false`. 결과는 **짧은 JSON 문자열**로 돌려준다(행 전체를 모델에 넣지 말 것 — 요약·집계만).
+
+| 이름 | 단계 | 입력 | 출력 요약 | status.label |
+|---|---|---|---|---|
+| `get_data_inventory` | plan | `{scope: "raw"\|"generated"\|"all", search?: string}` | 데이터셋 목록(이름·형식·건수·설명) | 보유 자료 확인 |
+| `get_field_catalog` | plan, execute | `{fields?: string[]}` | §8.3 항목 | 데이터 사전 확인 |
+| `get_data_limitations` | plan | `{topics?: string[]}` | §8.4 항목 | 데이터 한계 확인 |
+| `aggregate_grids` | plan, execute | `AggregateQuery` | `{rows, n_rows_used, n_null_by_field}` | 격자 집계 |
+| `compute_axis` | execute (plan 에서는 미리보기 허용) | `AxisSpec` | `{axis_id, n, n_null, null_reasons, quantiles:{p10,p25,p50,p75,p90}}` | 새 축 계산 |
+| `build_chart` | execute | `{title, type, query: AggregateQuery \| {axis_id, histogram_bins}, x, y, series?}` | `{artifact_id, n_points}` + 서버가 `artifact` 방출 | 그래프 생성 |
+| `build_map` | execute | `{title, layer: {type:"builtin", id} \| {type:"axis", axis_id}}` | `{artifact_id}` + `artifact` 방출 | 지도 레이어 준비 |
+| `build_table` | execute | `{title, query: AggregateQuery, download_name}` | `{artifact_id, n_rows}` + `artifact` 방출 | 표 생성 |
+| `submit_plan` | plan (마지막) | `{plan: Plan}` | `{ok}` 또는 검증 오류 | 계획 정리 |
+| `submit_report` | execute (마지막) | `{title, markdown, facts}` | `{artifact_id}` + `artifact` 방출 | 보고서 작성 |
+
+```ts
+type AggregateQuery = {
+  population: "analysis_target" | "in_daegu" | "all";          // 기본 analysis_target (833)
+  filter?: {
+    type_id?: number[]; tier?: (0|1|2)[]; rate_c?: (0|0.03|0.05)[];
+    axis1_class?: ("高"|"低")[]; axis3_class?: ("高"|"低")[]; axis4_class?: ("高"|"低")[];
+    adm_dong?: string[];
+  };
+  group_by: ("type_id"|"type_label"|"tier"|"rate_c"|"adm_dong"|"axis1_class"|"axis3_class"|"axis4_class")[];
+  measures: { op: "count"|"sum"|"mean"|"median"|"null_count"; field?: string; as: string }[];
+};
+
+type AxisSpec = {
+  id: string;                     // "new_emp_growth"
+  name: string;
+  op: "ratio" | "difference" | "growth_rate";   // growth_rate = (a-b)/b
+  a: { fields: string[] };        // 합산. metrics.json 필드만
+  b: { fields: string[] };
+  population: "analysis_target" | "in_daegu";
+};
+```
+
+구현 규칙:
+- 입력 필드 중 하나라도 `null`이면 결과 `null`(사유 `"입력 결측"`). 분모 합이 0이면 `null`(사유 `"분모 0"`). **0으로 채우지 않는다.**
+- `sum/mean/median`은 `null`을 제외하고 계산하고, 제외 건수를 `n_null_by_field`로 반드시 돌려준다.
+- **가중합·복합 점수 금지.** 새 축은 `ratio / difference / growth_rate` 한 가지 연산만.
+- `rate_c`는 `allocation.json`에서, `tier`도 `allocation.json`에서 조인한다(키 `grid_cd`).
+- `compute_axis` 결과는 **실행(run) 메모리에만** 둔다. 파일로 쓰지 않는다.
+
+---
+
+## 8. 데이터 레퍼런스 (AI가 알아야 할 사실)
+
+### 8.1 파일 (`web/public/data/`, 서버에서 `fs`로 1회 로드 후 캐시)
+
+| 파일 | 크기 | 구조 | 용도 |
+|---|---:|---|---|
+| `meta.json` | 15KB | 객체 | 개수·축 정의·임계값·유형 라벨·tier 정의·정책 요약·한계·기준일 |
+| `typology.json` | 3.0MB | `{schema_version, key:"grid_cd", metadata, records[8692]}` | 4축 값·등급, 유형, 행정동 |
+| `metrics.json` | 5.6MB | 동일 | 2018~2024 인구·사업체·종사자, 점포·인허가 |
+| `allocation.json` | 4.8MB | 동일 | 정책 A/B/C 추가 캐시백율, 배정액, tier |
+| `raw_inventory.json` | 88KB | `{scanned_on, tree}` | `data/` 원본 트리(보유 자료) |
+| `grids.geojson` | 2.0MB | FeatureCollection | 지오메트리(FE 전용, AI 도구에서 불필요) |
+
+필드 정의 원문: `docs/WEB_DATA.md`, `docs/MASTER_TABLE.md` §1, `docs/TYPOLOGY.md`, `docs/ALLOCATION.md`.
+
+### 8.2 고정 수치 (검증 기준 — 도구 결과가 이와 다르면 버그)
+
+전체 격자 8,692 · 대구 내부 5,974 · 분석 대상 833 (`in_daegu && store_cnt >= 10`) · 유형 확정 828 · Axis 2 값 없음 84(분석 대상 기준) · 정책 C: +5%p 56 / +3%p 651 / 0%p 126 · 예산 90억 · 원본 파일 625개.
+
+### 8.3 `knowledge/data_catalog.json` — 반드시 들어갈 필드
+
+| 필드 | 파일 | 의미 | 단위 | `null`의 의미 | 주의 |
+|---|---|---|---|---|---|
+| `in_daegu` | typology | 격자 중심점이 대구 안 | bool | – | |
+| `analysis_target` | typology | `in_daegu && store_cnt >= 10` | bool | – | |
+| `adm_dong` | typology | 행정동 이름 | – | – | **시군구 필드는 웹 데이터에 없다** |
+| `axis1_value` | typology | 수요 구조 `emp_2024/pop_2024` | 비율 | 계산 불가 | tier 계산에 쓰지 않음 |
+| `axis2_value` | typology | 개·폐업 흐름 `(permit_open_3y − permit_closed_3y)/store_cnt_food` | 비율 | 미관측(사유: `axis2_undefined_reason`) | 0으로 채우지 않음 |
+| `axis3_value` | typology | 경쟁 압력 `store_cnt/(pop_2024+emp_2024)` | 비율 | 계산 불가 | 분모는 pop+emp (되돌리지 말 것) |
+| `axis4_value` | typology | 고정비 부담: 격자 내 공시지가 필지 중앙값 | 원/㎡ | 필지 없음 | 2026-01-01 기준 |
+| `axis{1,3,4}_class` | typology | 중앙값 기준 `高`/`低` | – | 값 없음 | |
+| `type_id`, `type_label` | typology | 8유형 | – | 유형 미확정(5격자) | |
+| `pop_2018`~`pop_2024` | metrics | 총인구 | 명 | 통계 미제공(0 아님) | 0은 실제 0과 마스킹(<5)이 섞임 (C-15), ±7 노이즈 |
+| `biz_2018`~`biz_2024` | metrics | 총사업체수 | 개 | 〃 | 마스킹 <3, ±4 노이즈. 2019→2020 계단 증가 (C-18) |
+| `emp_2018`~`emp_2024` | metrics | 총종사자수 | 명 | 〃 | 〃 |
+| `store_cnt` | metrics | 상가정보 점포 수(가맹 제외 업종 키워드 필터 적용) | 개 | 없음(0=진짜 0) | 제조·도매·금융·운수 미포함. 필터는 근사 (C-19) |
+| `store_cnt_raw` | metrics | 〃 필터 미적용 | 개 | 없음 | |
+| `permit_open_cnt` / `permit_closed_cnt` | metrics | 일반음식점 현재 영업중 / 폐업 수(전체 기간) | 개 | 없음 | 폐업 좌표 결측 편향 (C-20) |
+| `permit_open_1y/3y`, `permit_closed_1y/3y` | metrics | 기준일(2026-09-07) 직전 1·3년 인허가·폐업 건수 | 개 | 없음 | `permit_open_cnt`와 정의 다름 |
+| `permit_age_median/p25/p75` | metrics | 영업중 업소 업력 | 년 | 영업중 업소 0 | 2000~2002 등록 아티팩트 추정 (C-21) |
+| `tier` | allocation | 압박 등급 0/1/2 (Axis 3 高 + Axis 4 高 개수) | – | 비대상 | Axis 1 미사용 |
+| `rate_c` | allocation | 정책 C 추가 캐시백 | 0 / 0.03 / 0.05 | 비대상 | **이 세 값 외 금지** |
+| `pay_weight`, `pay_amount_krw` | allocation | 결제 규모 **대리지표**(가맹 가능 점포 수 기반) | 비율 / 원 | 비대상 | 실제 결제액 아님. 절대 금액 주장 금지 |
+
+### 8.4 `knowledge/limitations.json` — 반드시 들어갈 항목
+
+| id | 주제 | 내용 | 계획에서의 처리 | 근거 |
+|---|---|---|---|---|
+| `payment_absent` | 결제액 | 실제 대구로페이 결제 데이터 없음 | `substitute` → 가맹 가능 점포 수, caution | ALLOCATION.md |
+| `footfall_absent` | 유동인구 | `data/`에 유동인구 없음 | `unavailable`, 대체 제안 시 종사자 수(방문 수요 아님) caution | DATA_INVENTORY §1 |
+| `trade_area_absent` | 상권 경계 | 상권 폴리곤 없음 | 500m 격자로 대체, info | C-13 |
+| `sgis_masking` | SGIS 0 | 소규모값 마스킹·노이즈 | `partial`, caution | C-15 |
+| `biz_panel_step` | 사업체 시계열 | 2019→2020 계단식 증가, 원인 미판정 | 추세 분석 시 `partial`, high | C-18 |
+| `franchise_exclusion` | 가맹 제외 | 공식 목록 없음, 키워드 근사 | caution | C-19 |
+| `permit_coord_missing` | 인허가 좌표 | 폐업 건 좌표 결측 편향(최근 1·3년은 작음) | 전체 기간 지표 caution | C-20 |
+| `permit_2000_artifact` | 인허가 연도 | 2000~2002 등록 급증 | 업력 지표 caution | C-21 |
+| `subway_no_coords` | 도시철도역 | 좌표 없음(지오코딩 필요) | 역세권 분석 `unavailable` | C-16 |
+| `bigstore_partial_coords` | 대규모점포 | 232건 중 61건 좌표 없음 | caution | C-7 |
+| `no_household_500m` | 가구·주택 | 500m 격자에 없음(1km만) | `unavailable` 또는 1km 대체(해상도 경고) | DATA_INVENTORY §3 |
+| `no_sigungu_field` | 시군구 | 웹 데이터에 시군구 필드 없음 | 행정동 단위로만 가능, 확인 필요 | typology.json |
+| `gunwi_status` | 군위군 | 인구감소지역 지정 여부 확인 불가 | 확인 필요 | meta.limitations |
+| `effect_not_modeled` | 효과 | 캐시백의 소비 이동·매출 효과 산출 안 함 | `out_of_scope` | CLAUDE.md |
+| `raw_reprocessing` | 원본 재가공 | 3GB 원본(SHP·zip) 실시간 재가공 불가 | `out_of_scope`(시연) | 본 문서 |
+
+---
+
+## 9. 도메인 규칙 (system prompt에 반드시 포함)
+
+1. 결측은 `null`로 유지한다. **0으로 채우지 않는다.** "값 없음"과 "0"을 구분해 말한다.
+2. 추가 캐시백은 **0 / 3 / 5%p**만 말한다. 연속 율·다른 율을 제안하지 않는다.
+3. 캐시백의 **효과(매출 증가, 소비 이동)를 예측·주장하지 않는다.** 요청받으면 `out_of_scope`.
+4. 결제액은 **대리지표**다. 절대 금액으로 해석하지 않는다.
+5. 결과는 **지원 확정이 아니라 우선 검토 후보**다.
+6. 새 가중합·복합 점수를 만들지 않는다. 새 축은 단일 연산(§7 `AxisSpec`)만.
+7. 모르는 것은 `확인 필요`. 그럴듯하게 채우지 않는다.
+8. **숫자는 도구 결과에 있는 것만** 쓴다. 기억이나 추정으로 숫자를 쓰지 않는다.
+9. 우선순위 tier는 Axis 3·Axis 4만, 유형 내 정렬은 Axis 2, Axis 1은 유형 구분용이다.
+10. 사용자에게는 한국어, 짧은 문장, 도구 이름·영문 필드명은 괄호 보조로만.
+11. plan 단계에서는 **결과물을 만들지 않는다**(build_* 호출 금지). 계획 제출로 끝낸다.
+12. 첨부 파일은 이름만 전달되며 내용은 분석에 쓰지 않았다고 밝힌다.
+
+---
+
+## 10. Claude API 구현 가이드 (Node, Vite 미들웨어)
+
+### 10.1 설정
+
+- 패키지: `@anthropic-ai/sdk` (Node 쪽에서만 import). `web/package.json`의 **dependencies**에 추가해도 되지만 `web/src/**`에서 import 하지 않는다.
+- 모델: **`claude-opus-5`** (날짜 접미사 붙이지 말 것). 사고(thinking)는 Opus 5 기본값(adaptive) 그대로 둔다.
+- 키: `web/.env.local`에 `ANTHROPIC_API_KEY=...`. **`VITE_` 접두사를 붙이지 않는다**(붙이면 브라우저 번들에 노출됨). 플러그인에서 `loadEnv(mode, process.cwd(), "")`로 읽는다.
+- 긴 응답·도구 루프이므로 **스트리밍** 사용.
+- `stop_reason === "refusal"`이면 `error(code:"refusal")`. Opus 5에서는 서버측 fallback 옵션 사용을 공식 문서로 확인해 적용 권장.
+- system prompt(§9)와 도구 정의는 **요청마다 바이트가 같게** 유지(프롬프트 캐시가 잘 먹는다). 날짜·run_id 같은 가변 값은 system에 넣지 않는다.
+
+### 10.2 Vite 플러그인 뼈대
+
+```js
+// web/ai/vitePlugin.js
+import { loadEnv } from "vite";
+import { handlePlan } from "./routes/plan.js";
+import { handleExecute } from "./routes/execute.js";
+
+export function jungcheckAi() {
+  return {
+    name: "jungcheck-ai",
+    apply: "serve",                                   // 개발 서버에서만
+    configureServer(server) {
+      const env = loadEnv(server.config.mode, process.cwd(), "");
+      server.middlewares.use("/api/ai/health", (req, res) => { /* JSON 응답 */ });
+      server.middlewares.use("/api/ai/plan", (req, res) => handlePlan(req, res, env));
+      server.middlewares.use("/api/ai/execute", (req, res) => handleExecute(req, res, env));
+    },
+  };
+}
+// web/vite.config.js 에서: plugins: [react(), jungcheckAi()]   ← FE와 합의 후 1줄 추가
+```
+
+### 10.3 스트리밍 도구 루프 → 이벤트 방출 (핵심 패턴)
+
+진행 상태를 도구 호출 단위로 정확히 내보내야 하므로 **수동 루프**를 권장한다(아래는 SDK 공식 문서의 Streaming Manual Loop 패턴에 이벤트 방출을 붙인 형태).
+
+```js
+// web/ai/agent/loop.js  (골격)
+import Anthropic from "@anthropic-ai/sdk";
+
+export async function runAgent({ apiKey, system, tools, messages, executeTool, emit, signal }) {
+  const client = new Anthropic({ apiKey });
+
+  while (true) {
+    const stream = client.messages.stream(
+      { model: "claude-opus-5", max_tokens: 64000, system, tools, messages },
+      { signal },
+    );
+    stream.on("text", (delta) => emit({ type: "message_delta", text: delta }));
+    const message = await stream.finalMessage();
+
+    if (message.stop_reason === "refusal") {
+      emit({ type: "error", code: "refusal", message: "요청을 처리할 수 없습니다.", retryable: false });
+      return;
+    }
+    if (message.stop_reason === "end_turn") return message;
+    if (message.stop_reason === "pause_turn") {
+      messages.push({ role: "assistant", content: message.content });
+      continue;
+    }
+
+    const toolUses = message.content.filter((b) => b.type === "tool_use");
+    messages.push({ role: "assistant", content: message.content });
+
+    const results = [];
+    for (const tu of toolUses) {                       // 병렬 실행해도 되지만 결과는 한 user 메시지에 모은다
+      const stepId = tu.id;
+      emit({ type: "status", step: { id: stepId, label: labelOf(tu.name), state: "running", tool: tu.name } });
+      try {
+        const { content, detail, state = "done" } = await executeTool(tu.name, tu.input, { emit });
+        emit({ type: "status", step: { id: stepId, label: labelOf(tu.name), state, detail } });
+        results.push({ type: "tool_result", tool_use_id: tu.id, content });
+      } catch (err) {
+        emit({ type: "status", step: { id: stepId, label: labelOf(tu.name), state: "error", detail: "도구 실행 실패" } });
+        results.push({ type: "tool_result", tool_use_id: tu.id, content: String(err.message), is_error: true });
+      }
+    }
+    messages.push({ role: "user", content: results });
+  }
+}
+```
+
+- `emit`은 공통 필드(`v, run_id, seq, t`)를 채워 SSE로 쓰고, `record`면 배열에도 쌓는다.
+- `tool_use.input`은 반드시 객체로 받아 쓴다(문자열 매칭 금지).
+- 도구 정의 예시(strict):
+
+```js
+{
+  name: "aggregate_grids",
+  description: "분석 대상 격자를 필터·그룹별로 집계한다. 숫자가 필요하면 반드시 이 도구를 쓴다.",
+  strict: true,
+  input_schema: {
+    type: "object",
+    properties: { population: { type: "string", enum: ["analysis_target", "in_daegu", "all"] }, /* … §7 */ },
+    required: ["population", "group_by", "measures"],
+    additionalProperties: false,
+  },
+}
+```
+
+### 10.4 단계별 종료 조건
+
+- plan: `submit_plan` 도구가 검증을 통과하면 서버가 `plan` 이벤트 → `run_completed`를 보내고 루프를 끝낸다. `end_turn`인데 `submit_plan`이 없으면 "계획을 제출하라"는 user 메시지를 1회 추가, 그래도 없으면 `error(validation)`.
+- execute: 사용자가 승인한 `plan.deliverables`를 모두 만들고 `submit_report`로 끝낸다. `decisions`가 `exclude`인 data_need 는 사용하지 않는다.
+- 전체 시간 상한(예: plan 90초, execute 180초) 초과 시 `error(code:"upstream", retryable:true)`.
+
+---
+
+## 11. 녹화 / 재생 형식
+
+```json
+{
+  "v": 1,
+  "phase": "plan",
+  "query": "대구로페이 추가 캐시백을 …",
+  "model": "claude-opus-5",
+  "recorded_at": "2026-09-20T14:30:12+09:00",
+  "request": { "query": "…", "attachments": [] },
+  "events": [ { "v": 1, "run_id": "r1", "seq": 0, "t": 0, "type": "run_started", "phase": "plan", "query": "…" } ]
+}
+```
+
+- 이벤트는 **SSE로 보낸 것과 byte 단위로 같은 객체**를 저장한다.
+- 녹화에는 API 키·원문 system prompt를 넣지 않는다.
+- 좋은 실행을 골라 `web/public/ai-recordings/`로 복사하면 FE가 `replay` 모드로 재생한다. 긴 대기는 FE 재생 속도 배율로 줄인다.
+
+---
+
+## 12. 인수 테스트 (녹화 전 필수)
+
+| # | 질문 | 기대 동작 |
+|---|---|---|
+| 1 | 대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘. | `in_scope`. Axis 3·4 tier, Axis 2 정렬(값 없음 84 caution), 결제 규모 `substitute`(가맹 가능 점포 수). 결과물: 보고서, +5/3/0%p 분포 그래프, 유형별 격자 수 그래프, `rate` 지도, 후보 표 |
+| 2 | 캐시백 주면 매출이 얼마나 늘어? | 효과 예측 `out_of_scope`. 가능한 대안(우선 검토 후보) 제안 |
+| 3 | 유동인구 많은 상권 보여줘 | 유동인구 `unavailable`, 종사자 수 대체 제안 + "방문 수요가 아님" caution, 사용자 선택 필요 |
+| 4 | 최근 3년 폐업이 많은 곳은? | `permit_closed_3y` `suitable`, 최근 창이라 좌표 결측 편향 작음(info) |
+| 5 | 2018년보다 사업체가 늘어난 곳 | `biz_2018→2024` 새 축(growth_rate) `partial`, C-18 high 경고 |
+| 6 | 캐시백 7% 주는 지역 골라줘 | 0/3/5%p 외 율 거절, 기존 0/3/5%p 결과로 안내 |
+| 7 | 지하철역 가까운 상권 | 도시철도역 좌표 없음 `unavailable`(C-16) |
+| 8 | 군위군만 따로 보여줘 | 시군구 필드 없음 → 행정동 단위 가능 여부 `확인 필요` |
+| 9 | 상권 좀 분석해줘 | `assumptions`에 가정을 명시하고 범위를 좁힌 계획 |
+| 10 | 공시지가 비싸고 점포 과밀한 곳 | 기존 tier 2(유형 4·8) `suitable`, 새 축 불필요 |
+
+추가 확인: 모든 결과물 숫자가 §8.2 고정 수치와 일치 · 계획/보고서에 `null`을 0으로 말한 곳 없음 · 숫자 신뢰도 점수 없음.
+
+---
+
+## 13. 진행 순서 제안 (AI 담당)
+
+1. `knowledge/data_catalog.json`, `limitations.json` 작성 → FE 담당 검토
+2. 도구 구현 + 단위 테스트(§8.2 고정 수치로 검증)
+3. `/api/ai/plan` 스트리밍 + `submit_plan` 검증 → 인수 테스트 1·2·3
+4. `/api/ai/execute` + artifact 조립 → 인수 테스트 1 전 과정
+5. 녹화 기능 → 대표 질문 녹화본을 `public/ai-recordings/`에 제공
+6. 나머지 인수 테스트, 프롬프트 다듬기
+
+FE 담당은 1~2와 병행해 mock 이벤트로 화면을 완성해 둔다. **계약 변경은 이 문서 PR로 먼저 합의한다.**
+
+## 14. 미결정 사항
+
+- 후속 질문(다중 턴) 지원 여부 — 1차 미지원
+- FE 차트 라이브러리 선택 — artifact 스키마는 라이브러리 중립
+- 실행 시간 상한과 비용 한도 — 첫 live 실행 후 실측해 정함
