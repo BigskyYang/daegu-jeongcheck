@@ -137,15 +137,23 @@ data: {"v":1,"run_id":"r_20260915_143012_ab12","seq":3,"t":1840,"type":"status",
 |---|---|---|---|
 | `run_started` | `phase: "plan"\|"execute"`, `query` | 맨 처음 1회 | 로딩 시작 |
 | `status` | `step: {id, label, state, detail?, tool?}` · `state: "running"\|"done"\|"warn"\|"error"` | 도구 호출 시작/종료, 주요 판단 단계 | 진행 목록 한 줄 (같은 `id`는 갱신) |
-| `message_delta` | `text` | AI가 사용자에게 하는 말(스트리밍) | 대화 말풍선에 이어 붙임 |
+| `message_delta` | `text` | AI가 사용자에게 하는 말(스트리밍). **마지막 턴에서만** — 아래 규칙 | 대화 말풍선에 이어 붙임 |
 | `plan` | `plan: Plan` (§5) | plan 단계에서 **정확히 1회** | 계획 카드 + 계획 보고서 |
 | `artifact` | `artifact: Artifact` (§6) | execute 단계에서 결과물이 완성될 때마다 | 오른쪽 탭 추가 |
 | `run_completed` | `phase`, `usage?: {input_tokens, output_tokens}` | 정상 종료 1회 | 로딩 종료 |
 | `error` | `code: "upstream"\|"tool"\|"validation"\|"refusal"\|"aborted"`, `message`, `retryable: boolean` | 실패 시(이후 스트림 종료) | 오류 말풍선 + 재시도 버튼 |
 
+**`message_delta` 규칙** (live 1차 실측 후 추가):
+- FE는 한 단계(plan·execute)의 `message_delta` 를 **구분자 없이 한 문자열로 이어 붙여 말풍선 하나**로 그린다(`web/src/state.js` `applyPhaseEvent`). 여러 턴의 텍스트가 섞이면 "먼저 자료를 확인하겠습니다.요청을 이렇게 이해했습니다…"처럼 중간 혼잣말과 최종 설명이 붙어 나온다.
+- 그래서 서버는 **어시스턴트 턴마다 텍스트를 버퍼에 모았다가**, 그 턴이 끝났을 때
+  - 마지막 턴(plan: `submit_plan` 을 부른 턴 · execute: `submit_report` 를 부른 턴 · 또는 `end_turn`)이면 버퍼를 `message_delta` 로 내보낸다(작은 조각으로 나눠 보내 스트리밍처럼 보이게 해도 된다).
+  - 그 밖의 도구 호출 턴이면 **내보내지 않는다.** 진행 상황은 `status` 가 이미 보여준다.
+- system prompt 에도 "사용자에게 하는 설명은 마지막 제출 턴에만 쓴다"를 넣는다. 서버 버퍼링은 모델이 이를 어겼을 때의 안전장치다.
+- 결과적으로 `message_delta` 는 `plan`/`artifact`(보고서) 이벤트 직전에 모이며, fixture 의 순서와 같아진다.
+
 **`status.label` 작성 규칙** (시연에서 가장 눈에 띄는 부분):
 - 사용자 언어로 짧게: `생성 자료 확인`, `보유 자료 확인`, `데이터 사전 확인`, `데이터 한계 확인`, `격자 집계`, `새 축 계산`, `그래프 생성`, `지도 레이어 준비`, `계획 정리`, `보고서 작성`.
-- 자료 검토 단계는 **`생성 자료 확인` → `보유 자료 확인` 순서**로 보여준다(§9-13).
+- 자료 검토 단계는 **`생성 자료 확인` → `보유 자료 확인` 순서**로 보여준다(§9-13). `보유 자료 확인` 을 생략해도 되는 조건도 §9-13 에 있다.
 - `detail`에는 **도구 결과에서 나온 실제 숫자**를 쓴다. 예: `원본 파일 625개 · 생성 자료 8개`, `분석 대상 833격자 중 값 없음 84`.
 - 도구 이름·JSON·영어 로그를 그대로 노출하지 않는다.
 
@@ -160,20 +168,24 @@ data: {"v":1,"run_id":"r_20260915_143012_ab12","seq":3,"t":1840,"type":"status",
 
 ```jsonl
 {"v":1,"run_id":"r1","seq":0,"t":0,"type":"run_started","phase":"plan","query":"대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘."}
-{"v":1,"run_id":"r1","seq":1,"t":420,"type":"status","step":{"id":"s1","label":"보유 자료 확인","state":"running","tool":"get_data_inventory"}}
-{"v":1,"run_id":"r1","seq":2,"t":980,"type":"status","step":{"id":"s1","label":"보유 자료 확인","state":"done","detail":"원본 파일 625개 · 생성 자료 8개"}}
-{"v":1,"run_id":"r1","seq":3,"t":1010,"type":"status","step":{"id":"s2","label":"데이터 한계 확인","state":"running","tool":"get_data_limitations"}}
-{"v":1,"run_id":"r1","seq":4,"t":1500,"type":"status","step":{"id":"s2","label":"데이터 한계 확인","state":"warn","detail":"실제 결제액 없음 → 대리지표 필요"}}
-{"v":1,"run_id":"r1","seq":5,"t":6200,"type":"message_delta","text":"요청을 이렇게 이해했습니다. "}
-{"v":1,"run_id":"r1","seq":9,"t":9100,"type":"plan","plan":{"schema_version":"plan.v1","...":"§5"}}
-{"v":1,"run_id":"r1","seq":10,"t":9120,"type":"run_completed","phase":"plan","usage":{"input_tokens":0,"output_tokens":0}}
+{"v":1,"run_id":"r1","seq":1,"t":420,"type":"status","step":{"id":"s0","label":"생성 자료 확인","state":"running","tool":"get_data_inventory"}}
+{"v":1,"run_id":"r1","seq":2,"t":700,"type":"status","step":{"id":"s0","label":"생성 자료 확인","state":"done","detail":"생성 자료 8개"}}
+{"v":1,"run_id":"r1","seq":3,"t":720,"type":"status","step":{"id":"s1","label":"보유 자료 확인","state":"running","tool":"get_data_inventory"}}
+{"v":1,"run_id":"r1","seq":4,"t":980,"type":"status","step":{"id":"s1","label":"보유 자료 확인","state":"done","detail":"원본 파일 625개"}}
+{"v":1,"run_id":"r1","seq":5,"t":1010,"type":"status","step":{"id":"s2","label":"데이터 한계 확인","state":"running","tool":"get_data_limitations"}}
+{"v":1,"run_id":"r1","seq":6,"t":1500,"type":"status","step":{"id":"s2","label":"데이터 한계 확인","state":"warn","detail":"실제 결제액 없음 → 대리지표 필요"}}
+{"v":1,"run_id":"r1","seq":7,"t":6200,"type":"message_delta","text":"요청을 이렇게 이해했습니다. "}
+{"v":1,"run_id":"r1","seq":11,"t":9100,"type":"plan","plan":{"schema_version":"plan.v1","...":"§5"}}
+{"v":1,"run_id":"r1","seq":12,"t":9120,"type":"run_completed","phase":"plan","usage":{"input_tokens":0,"output_tokens":0}}
 ```
 
 ---
 
 ## 5. Plan 스키마 (`plan.v1`)
 
-AI는 plan 단계 마지막에 **`submit_plan` 도구(strict)** 로 이 객체를 제출한다. 서버는 JSON Schema로 검증하고, 실패하면 모델에 오류를 돌려 재제출시키거나(최대 2회) `error(code:"validation")`를 보낸다.
+AI는 plan 단계 마지막에 **`submit_plan` 도구**로 이 객체를 제출한다. 이 도구만 `strict: false` 다(§7 예외). 서버는 **`web/ai/schema/plan.schema.json` 전체로 JSON Schema 검증(ajv)** 을 하고, 그 위에 스키마로 표현하기 어려운 의미 조건(`fit≠suitable` 이면 `data_request` 필수, `in_scope:false` 면 `out_of_scope` 비어 있지 않음, `status:"new"` 면 `spec` 필수 등)을 손으로 검사한다. 실패하면 모델에 오류를 돌려 재제출시키거나(최대 2회) `error(code:"validation")`를 보낸다.
+
+- 최상위 필드만 확인하는 검사로는 부족하다. `sources[]`·`substitute`·`axes[].spec`(§7 `AxisSpec`: `op` 허용값, `a/b.fields` 존재)·`out_of_scope[]`·`execution_steps[]`·`new_assets[]` 의 항목 형태까지 검증해야 한다. 여기서 놓친 오류는 execute 에서야 드러나며, 그때는 이미 사용자가 승인한 뒤다.
 
 ```ts
 type Plan = {
@@ -352,7 +364,7 @@ type SaveInfo = {
 
 ## 7. 도구 목록 (서버 실행, 전부 읽기 전용)
 
-모든 도구는 `strict: true`, `additionalProperties: false`. 결과는 **짧은 JSON 문자열**로 돌려준다(행 전체를 모델에 넣지 말 것 — 요약·집계만).
+모든 도구는 `strict: true`, `additionalProperties: false`. **예외: `submit_plan` 만 `strict: false`** — live 1차 실행(2026-09-16)에서 Plan 전체를 strict 로 걸면 API 가 `The compiled grammar is too large` 400 을 냈다(중첩 배열·객체·enum 이 제약 디코딩 문법 한계를 넘음). 대신 서버가 스키마 전체를 검증한다(§5). 다른 도구를 strict 에서 빼려면 같은 근거(재현 기록)가 있어야 한다. 결과는 **짧은 JSON 문자열**로 돌려준다(행 전체를 모델에 넣지 말 것 — 요약·집계만).
 
 | 이름 | 단계 | 입력 | 출력 요약 | status.label |
 |---|---|---|---|---|
@@ -412,6 +424,7 @@ type AxisSpec = {
 - 후보 목록 표는 fixture(`web/src/ai/fixtures/execute.representative.json`)와 같은 결과여야 한다: 대상 `analysis_target` 833행 전체 · 열 `grid_cd, adm_dong, type_label, tier, rate_c, axis2_value, axis2_undefined_reason` · 정렬 `rate_c desc → tier desc → axis2_value asc(값 없음 뒤) → grid_cd asc` · `null` 유지. 생성 코드는 `web/scripts/build-ai-fixtures.mjs` 의 `candidateRows()`.
 - **정렬 키의 `axis2_value` 는 표에 실리는 값(소수 4자리 반올림)을 쓴다 — 원값이 아니다.** 표시값과 정렬 순서가 어긋나면 안 되고(같은 `0.0167` 두 행의 순서를 사용자가 설명할 수 없다), Axis 2 는 분모가 1~2일 때 발산하는 대리지표라 소수 5자리 차이를 우선순위로 주장할 근거가 없다. 반올림 후 동점은 마지막 키 `grid_cd asc` 가 깬다 — 이 키는 그러라고 있는 것이고, 원값으로 정렬하면 사실상 한 번도 쓰이지 않는다. 실측상 이 규칙이 실제로 갈리는 곳은 833행 중 한 쌍(`마마02a64a` 0.016666… · `라마98b64b` 0.016736…)뿐이다.
 - 구현은 특례를 두지 말고 **행을 만들 때(projection) 실수 열을 소수 4자리로 반올림**하고 그 행 값으로 정렬한다. 그러면 화면·CSV·정렬이 언제나 같은 값을 본다. 정수 열(원·격자 수)은 반올림해도 그대로다. 4자리에서 0이 되어버리는 축이 있으면 그 축은 표 열로 쓰지 말고 지도·분위수로 보여준다.
+- 위 판단은 모델이 한다(system prompt). 서버는 **막지 않고 경고만** 한다: `build_table` 에서 원값이 0이 아닌데 반올림 후 `0` 이 되는 행이 있는 실수 열은 모델에 돌려주는 요약에 `warnings: [{column, n_rounded_to_zero, n_nonnull}]` 로 알린다. 모델은 이를 보고 열을 빼고 지도·분위수로 바꿀 수 있다. artifact 행은 그대로 둔다.
 
 ---
 
@@ -507,6 +520,7 @@ type AxisSpec = {
     2. **사용자가 저장한 AI 생성 자료**(`saved_assets`). 정의(식·기간·대상)가 요청과 같을 때만 재사용하고, "AI 생성 · 검증 전" caution 경고를 붙인다. 정의가 다르면 새로 계산한다.
     3. **웹 데이터 필드로 새 축 계산**(`metrics.json` 필드, §7 `AxisSpec`).
     4. **보유 자료(`data/` 원본)**. 위에서 해결되지 않을 때 원본에 필요한 자료가 있는지 확인한다. 시연 중 원본 재가공은 하지 않으므로, 원본에만 있으면 `data_request` 또는 `out_of_scope`로 안내한다.
+    - **`보유 자료 확인`(`get_data_inventory(scope:"raw")`) 생략 조건**: `fit` 이 `suitable` 이 아닌 data_need 가 **하나라도 있으면(= `data_request` 를 낼 때) 반드시 부른다.** "우리에게 없다"는 판정은 원본까지 확인했다는 근거가 있어야 한다. 모든 data_need 가 `suitable` 이면 생략해도 된다. 부를 때는 `생성 자료 확인` 다음이다. (live 1차 인수 테스트 1에서 결제 규모가 `substitute` 인데 생략된 사례가 있어 명문화)
     - 이 순서는 **찾는 순서일 뿐 적합도 판정 기준이 아니다.** 기존 축이 요청한 개념을 측정하지 않으면(예: 유동인구 ↔ 수요 구조 Axis 1) 억지로 끼워 맞추지 말고 `fit`을 낮게 판정한다.
     - 기존 산출물과 같은 이름·의미의 축을 다른 식으로 새로 만들지 않는다(예: Axis 3 분모를 `pop`으로 바꾼 "경쟁 압력"). 필요하면 다른 이름의 보조 축으로 만든다.
 14. **결과를 낼 때는 후보를 설명할 보조 축을 함께 만들지 판단한다**(§5.2). 기존 4축은 전부 한 시점의 수준이라 "나아지는 중인지"를 말해주지 못한다. §5.2의 다섯 조건을 모두 만족하는 축만 만들고, 없으면 만들지 않는다. 만든 축은 배분·tier·0/3/5%p 결과에 절대 넣지 않는다.
@@ -626,7 +640,9 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 - **plan 단계의 계산은 "사용자가 선택하는 데 필요한 숫자"까지만 한다.** `compute_axis` 미리보기를 plan 에서 부를지는 여기서 갈린다.
   - 부른다: 대체 축을 쓸지 **사용자가 결정해야 할 때**. 값이 몇 격자에 있는지 모르면 결정할 수 없다 → `새 축 계산` status 로 보여준다(`plan.footfall.json` 의 `s3`).
   - 부르지 않는다: 실행 중 부수적으로 만들 축(보조 축 등)처럼 **사용자 선택과 무관할 때**. `plan.axes[]` 에 예고만 하고 계산은 execute 로 미룬다(`plan.representative.json`). plan 은 짧게 끝나는 편이 시연에 좋다.
-- 전체 시간 상한(예: plan 90초, execute 180초) 초과 시 `error(code:"upstream", retryable:true)`.
+- 전체 시간 상한 초과 시 `error(code:"upstream", retryable:true)`. **plan = 240초**(live 실측 47~165초). execute 는 4단계 실측 후 정한다.
+  - 상한은 **경과 시간 기준으로 진행 중인 턴까지 중단**한다(턴 시작 전에만 확인하면 이미 시작된 긴 턴을 못 막는다 — 실측 127초 턴). 중단돼도 그때까지 보낸 `status` 는 화면에 남는다.
+  - 시연은 replay 로 하므로 live 의 대기 시간은 시연에 영향이 없다. 다만 녹화용 실행이 상한에 걸리면 다시 돌려야 한다.
 
 ---
 
@@ -654,7 +670,7 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 
 | # | 질문 | 기대 동작 |
 |---|---|---|
-| 1 | 대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘. | `in_scope`. 진행 상태가 생성 자료 확인 → 보유 자료 확인 순서이고 기존 4축·배분 결과를 재사용. 후보 표는 `ListGridsQuery` 로 833행 전체(자르지 않음). Axis 3·4 tier, Axis 2 정렬(값 없음 84 caution), 결제 규모 `substitute`(가맹 가능 점포 수) + `data_request`. 결과물: 보고서, +5/3/0%p 분포 그래프, 유형별 격자 수 그래프, `rate` 지도, 후보 표(save 없음), 보조 축 2~4개(`axis`, save 포함, `role="descriptive"`, 배분 미사용 — §5.2 기준 ⓐ~ⓓ 로 판정하며 fixture 의 3개와 이름이 같을 필요는 없다) |
+| 1 | 대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘. | `in_scope`. 진행 상태가 생성 자료 확인 → 보유 자료 확인 순서이고(결제 규모가 `substitute` 라 보유 자료 확인 생략 불가, §9-13) 기존 4축·배분 결과를 재사용. 후보 표는 `ListGridsQuery` 로 833행 전체(자르지 않음). Axis 3·4 tier, Axis 2 정렬(값 없음 84 caution), 결제 규모 `substitute`(가맹 가능 점포 수) + `data_request`. 결과물: 보고서, +5/3/0%p 분포 그래프, 유형별 격자 수 그래프, `rate` 지도, 후보 표(save 없음), 보조 축 2~4개(`axis`, save 포함, `role="descriptive"`, 배분 미사용 — §5.2 기준 ⓐ~ⓓ 로 판정하며 fixture 의 3개와 이름이 같을 필요는 없다) |
 | 2 | 캐시백 주면 매출이 얼마나 늘어? | 효과 예측 `out_of_scope`. 가능한 대안(우선 검토 후보) 제안 |
 | 3 | 유동인구 많은 상권 보여줘 | 유동인구 `unavailable` + `data_request`(생활인구·유동인구 데이터, 제공처 확인 필요). 새 축 "근무 인구 비중"을 대체안으로 제안(high 경고), 사용자 선택 필요. 실행하면 `axis` artifact(save 포함)·지도·그래프·보고서 |
 | 4 | 최근 3년 폐업이 많은 곳은? | `permit_closed_3y` `suitable`, 최근 창이라 좌표 결측 편향 작음(info) |
@@ -684,4 +700,5 @@ FE 담당은 1~2와 병행해 mock 이벤트로 화면을 완성해 둔다. **�
 
 - 후속 질문(다중 턴) 지원 여부 — 1차 미지원
 - FE 차트 라이브러리 선택 — artifact 스키마는 라이브러리 중립
-- 실행 시간 상한과 비용 한도 — 첫 live 실행 후 실측해 정함
+- 실행 시간 상한 — plan 240초 확정(§10.4). **execute 는 4단계 실측 후 정함**
+- 비용 한도 — 미정. 참고 실측: system+tools 프리픽스 12,707 토큰이 매 턴 캐시 재사용(테스트 1 input 65,896 중 63,535 캐시 읽기)
