@@ -108,10 +108,11 @@ export function startExecute({ plan, decisions }, { onEvent, signal }) {}
 
 | 메서드·경로 | 요청 본문 | 응답 |
 |---|---|---|
-| `GET /api/ai/health` | – | `{"ok":true,"mode":"live","model":"claude-opus-5"}` |
+| `GET /api/ai/health` | – | `{"ok":true,"mode":"live","model":"claude-opus-5","has_key":true}` |
 | `POST /api/ai/plan` | `{"query": string, "attachments": [{"name":string,"type":string}], "history": [], "saved_assets": SavedAssetSummary[], "record": boolean}` | `text/event-stream` |
 | `POST /api/ai/execute` | `{"plan": Plan, "decisions": {"<data_need_id>": "accept"\|"use_substitute"\|"exclude"}, "record": boolean}` | `text/event-stream` |
 
+- `health.mode` 는 **서버가 하는 일**을 그대로 쓴다 — 이 플러그인이 붙어 있으면 항상 `"live"` 고정이다. 브라우저의 `VITE_AI_MODE`(mock/replay/live)와는 무관하며, 서버는 그 값을 알지도 못한다. 키가 없으면 `ok:false`·`has_key:false`로 내려 원인을 바로 알 수 있게 한다(키 값 자체는 절대 응답에 넣지 않는다). FE는 이 엔드포인트를 호출하지 않는다 — 사람이 `curl` 로 점검하는 용도다.
 - 서버는 **무상태**로 둔다. execute 는 FE가 보낸 `plan`을 **다시 스키마 검증**한 뒤 실행한다.
 - `attachments`는 이름·형식만 온다(실제 업로드 없음). AI는 "첨부 내용은 분석에 쓰지 않았다"고 밝힌다.
 - `saved_assets`는 사용자가 **생성 자료에 저장한** 축·데이터의 요약이다: `{id, kind: "axis"|"dataset", name, description, definition}`. AI는 `get_data_inventory(scope:"generated")` 결과에 이 목록을 포함해 재사용 여부를 판단한다. 저장본은 브라우저에만 있고 "AI 생성 · 검증 전"이므로, 재사용 시 `sources[].kind = "generated"`, `ref = "saved:<id>"`로 표시하고 caution 경고를 붙인다.
@@ -147,6 +148,13 @@ data: {"v":1,"run_id":"r_20260915_143012_ab12","seq":3,"t":1840,"type":"status",
 - 자료 검토 단계는 **`생성 자료 확인` → `보유 자료 확인` 순서**로 보여준다(§9-13).
 - `detail`에는 **도구 결과에서 나온 실제 숫자**를 쓴다. 예: `원본 파일 625개 · 생성 자료 8개`, `분석 대상 833격자 중 값 없음 84`.
 - 도구 이름·JSON·영어 로그를 그대로 노출하지 않는다.
+
+**status 묶음 규칙** (mock 과 진행 목록 길이를 맞추는 방법):
+- 기본은 §10.3 그대로 **도구 호출 1개 = status 1줄**이다.
+- 단, **한 어시스턴트 턴에서 같은 도구를 여러 번 부르면(병렬 도구 호출) 한 줄로 묶는다.** `step.id` 를 그 턴의 첫 `tool_use.id` 로 쓰고, `detail` 에 개수를 적는다. 예: `compute_axis` ×3 → `보조 축 계산 · 새 축 3개 · 배분에는 쓰지 않음` (mock 의 `e_support` 가 이 경우다).
+- 묶는 단위는 (어시스턴트 턴 × 도구 이름)이다. 턴이 다르면 도구가 같아도 새 줄이다.
+- **artifact 와 status 는 1:1 이 아니다.** FE는 둘을 연결하지 않으므로, artifact 만 나오거나(mock 의 `chart_rate`) status 만 나오는 경우가 있어도 화면은 정상이다. live 에서는 도구 호출에서 나오니 자연히 짝이 맞는다 — 굳이 mock 을 흉내 내려고 status 를 빼지 말 것.
+- 보고서 수치 대조(§6)처럼 도구 호출이 아닌 서버측 검사는 **별도 `step.id`** 로 낸다. 이미 `done` 으로 끝난 `submit_report` 줄을 `warn` 으로 되돌리지 않는다 — 도구는 실제로 성공했고, 실패한 것은 내용 검사다.
 
 ### 4.4 이벤트 예시 (plan 단계, 요약)
 
@@ -256,6 +264,28 @@ type Deliverable = {
 - `data_request.where_to_find`에 존재가 확인되지 않은 기관·서비스를 단정해 쓰지 않는다. 추정이면 "확인 필요"를 붙인다.
 - **신뢰도를 숫자(%, 점수)로 만들지 않는다.** 등급 + 이유만 쓴다.
 
+### 5.2 보조 축(`role: "descriptive"`) 선정 기준
+
+대표 질문은 기존 4축·배분 결과만으로 답이 나온다. 그런데도 보조 축을 만드는 이유는 **후보 목록이 "왜 이 격자인가"를 설명하지 못하기 때문**이다. 기존 4축은 전부 **한 시점의 수준(level)** 이라, 뽑힌 격자가 나아지는 중인지 나빠지는 중인지는 어느 축도 말해주지 않는다. 사용자가 지도에 올리고 생성 자료로 남길 새 축을 만드는 것 자체도 시연의 목적이다.
+
+**만드는 조건 — 전부 만족할 때만 만든다.**
+
+1. **기존 축과 개념이 겹치지 않는다**(§9-13). 단 **기존 축이 상쇄해 버린 성분을 분해하는 것은 새 정보로 본다.** 예: Axis 2는 `(개업−폐업)` 순증이라 "개업도 폐업도 많은 격자"와 "둘 다 적은 격자"가 같은 값으로 보인다. 폐업 쪽만 보는 축은 겹치기가 아니다.
+2. **`metrics.json` 필드만** 쓰고 §7 `AxisSpec` 단일 연산(`ratio`/`difference`/`growth_rate`)으로 표현된다.
+3. **기간·분모 선택에 근거가 있다.** `get_data_limitations` 결과로 설명되지 않는 임의 기간을 쓰지 않는다. 예: 사업체 시계열은 `biz_panel_step`(C-18, 2019→2020 계단) 때문에 **2020년을 시작점**으로 잡는다. 인구는 해당 한계가 없어 2018→2024 전 구간을 쓴다. 폐업은 `permit_coord_missing`(C-20) 때문에 전체 기간 `permit_closed_cnt` 대신 **최근 3년 `permit_closed_3y`** 를 쓴다.
+4. **배분·tier에 쓰지 않는다.** `role: "descriptive"`, artifact `notes` 첫 줄에 "보조 축 — 추가 캐시백 배분에는 쓰지 않음", 0/3/5%p 결과를 바꾸지 않는다.
+5. **2~4개.** 더 만들면 화면이 산만하고 검증도 안 된다.
+
+`plan.deliverables` 에는 **보조 축 전체를 `kind:"axis"` deliverable 1개로 묶어** 예고하고(fixture 의 `d_support_axes`), `plan.axes[]` 에는 축마다 한 항목씩(`status:"new"`, `spec` 필수) 넣는다. execute 에서는 **축마다 `artifact` 를 하나씩** 낸다 — deliverable 개수와 artifact 개수는 여기서만 1:N 이다.
+
+**고를 때의 우선순위**: ① 최근 변화(기존 4축에 아예 없는 차원) → ② 기존 축이 상쇄한 성분의 분해 → ③ 그 외.
+
+fixture의 3개가 이 기준에서 나온 결과다 — 음식점 폐업 압력(②, `permit_closed_3y / permit_open_cnt`) · 사업체 증가율 2020→2024(①, 조건 3으로 기간 결정) · 인구 변화율 2018→2024(①).
+
+**인수 기준은 이름이 아니라 성질이다.** live 결과가 fixture와 글자 그대로 같을 필요는 없다(시연은 녹화본을 쓴다). ⓐ 2~4개 ⓑ 전부 변화 축이거나 분해 축 ⓒ `role="descriptive"` 이고 배분 미사용 ⓓ 기간·분모 선택이 `limitations` 로 설명됨 — 이 네 가지면 통과다. 조건을 만족하는 축이 하나도 없으면 **만들지 않는 것이 맞다**(`new_assets: []`).
+
+대체 축(유동인구의 "근무 인구 비중")은 여기 해당하지 않는다. 그건 사용자 선택이 걸린 `substitute` 이고 `role` 도 다르다.
+
 ---
 
 ## 6. Artifact 스키마 (`artifact.v1`)
@@ -315,6 +345,8 @@ type SaveInfo = {
 - **저장 대상은 다른 분석에서 재사용할 수 있는 격자 단위 파생 지표(축·변수)만이다.** 이번 질문의 결과표(예: 우선 검토 후보 목록)에는 `save`를 붙이지 않는다.
 - 요청에 직접 필요하지 않은 새 축을 만들 때는 `role: "descriptive"`(보조 축)로 두고, 기존 확정 로직(예: 0/3/5%p 배분)을 바꾸지 않는다고 계획·보고서에 명시한다.
 - 보고서 `markdown`에서 facts에 없는 숫자가 보이면 서버가 `status(state:"warn")`로 알린다(간단한 정규식 대조로 충분).
+  - `submit_report` 줄을 갱신하지 말고 **새 step**(예: `id: "<submit_report의 id>_facts"`, label `보고서 수치 대조`, detail `근거 수치에 없는 숫자 2개`)으로 낸다. 문제가 없으면 이 줄은 내지 않는다(성공 시 침묵).
+  - 오탐을 줄이려면 **세 자리 이상 정수와 소수만** 검사하고, 콤마·`%`·`격자`·`억` 같은 단위를 떼고 비교한다. 연도(2018·2024 등)·문서 번호(C-15)·율(0·3·5%p)·분위수 표기는 제외한다.
 
 ---
 
@@ -331,7 +363,7 @@ type SaveInfo = {
 | `compute_axis` | execute (plan 에서는 미리보기 허용) | `AxisSpec` | `{axis_id, n, n_null, null_reasons, quantiles:{p10,p25,p50,p75,p90}}` + execute 에서는 서버가 `kind:"axis"` artifact 방출 | 새 축 계산 |
 | `build_chart` | execute | `{title, type, query: AggregateQuery \| {axis_id, histogram_bins}, x, y, series?}` | `{artifact_id, n_points}` + 서버가 `artifact` 방출 | 그래프 생성 |
 | `build_map` | execute | `{title, layer: {type:"builtin", id} \| {type:"axis", axis_id}}` | `{artifact_id}` + `artifact` 방출 | 지도 레이어 준비 |
-| `build_table` | execute | `{title, query: AggregateQuery, download_name}` | `{artifact_id, n_rows}` + `artifact` 방출 | 표 생성 |
+| `build_table` | execute | `{title, query: ListGridsQuery \| AggregateQuery, download_name}` | `{artifact_id, n_rows}` + `artifact` 방출 (행 전체는 artifact 에만) | 표 생성 |
 | `submit_plan` | plan (마지막) | `{plan: Plan}` | `{ok}` 또는 검증 오류 | 계획 정리 |
 | `submit_report` | execute (마지막) | `{title, markdown, facts}` | `{artifact_id}` + `artifact` 방출 | 보고서 작성 |
 
@@ -345,6 +377,16 @@ type AggregateQuery = {
   };
   group_by: ("type_id"|"type_label"|"tier"|"rate_c"|"adm_dong"|"axis1_class"|"axis3_class"|"axis4_class")[];
   measures: { op: "count"|"sum"|"mean"|"median"|"null_count"; field?: string; as: string }[];
+};
+
+// 격자를 한 줄씩 나열하는 목록 질의. 집계(AggregateQuery)와 용도가 다르다 — 묶지 않는다.
+type ListGridsQuery = {
+  population: "analysis_target" | "in_daegu" | "all";
+  filter?: /* AggregateQuery.filter 와 동일 */;
+  columns: string[];        // grid_cd, adm_dong, type_id, type_label, tier, rate_c, axis2_value,
+                            // axis2_undefined_reason, metrics.json 필드, compute_axis 로 만든 축 id
+  sort?: { field: string; direction: "asc" | "desc"; nulls?: "last" | "first" }[];
+  limit?: number;           // 기본 없음(대상 전체). 서버 하드 상한 5,000행
 };
 
 type AxisSpec = {
@@ -363,6 +405,11 @@ type AxisSpec = {
 - **가중합·복합 점수 금지.** 새 축은 `ratio / difference / growth_rate` 한 가지 연산만.
 - `rate_c`는 `allocation.json`에서, `tier`도 `allocation.json`에서 조인한다(키 `grid_cd`).
 - `compute_axis` 결과는 **실행(run) 메모리에만** 둔다. 파일로 쓰지 않는다.
+- **분위수(`quantiles`)는 그 축의 유효값만 오름차순 정렬해 선형 보간으로 구한다**(numpy·pandas 기본과 같음): `pos = (n-1)*q`, `lo/hi` 양끝 값을 `pos-lo` 로 보간. 값이 하나도 없으면 `null`. 기준 집합은 **그 축 자신의 유효값**이지 아래 4축 임계값의 828격자가 아니다. 구현 원본은 `web/scripts/build-ai-fixtures.mjs` 의 `quantile()`·`computeAxis()`.
+- **기존 4축의 임계값을 다시 계산하지 않는다.** `meta.axis_definitions.thresholds.values` 를 그대로 읽어 쓴다(§8.2).
+- **`population` 필터를 먼저 적용하고 센다.** `null` 의 의미가 필드마다 다르다(§8.3): `rate_c`·`pay_*` 는 대구 밖만 null, `tier`·`axis*_class` 는 유형 확정 대상 외 전부 null. 필터를 빼면 고정 수치(§8.2)와 어긋난다.
+- **`build_table` 의 행 전체는 artifact 로만 간다.** 모델에는 `{artifact_id, n_rows}` 요약만 돌려준다. 그래서 833행이어도 모델 컨텍스트에 부담이 없고, 상위 N 개로 자르지 않는다(CSV 내보내기가 전체 행이어야 한다). 화면은 100행만 미리보기.
+- 후보 목록 표는 fixture(`web/src/ai/fixtures/execute.representative.json`)와 같은 결과여야 한다: 대상 `analysis_target` 833행 전체 · 열 `grid_cd, adm_dong, type_label, tier, rate_c, axis2_value, axis2_undefined_reason` · 정렬 `rate_c desc → tier desc → axis2_value asc(값 없음 뒤) → grid_cd asc` · `null` 유지. 생성 코드는 `web/scripts/build-ai-fixtures.mjs` 의 `candidateRows()`.
 
 ---
 
@@ -383,9 +430,13 @@ type AxisSpec = {
 
 ### 8.2 고정 수치 (검증 기준 — 도구 결과가 이와 다르면 버그)
 
-전체 격자 8,692 · 대구 내부 5,974 · 분석 대상 833 (`in_daegu && store_cnt >= 10`) · 유형 확정 828 · Axis 2 값 없음 84(분석 대상 기준) · 정책 C: +5%p 56 / +3%p 651 / 0%p 126 · 예산 90억 · 원본 파일 625개.
+전체 격자 8,692(대구 밖 2,718 + 대구 안 비대상 5,141 + 분석 대상 833) · 대구 내부 5,974 · 분석 대상 833 (`in_daegu && store_cnt >= 10`) · 유형 확정 828 · Axis 2 값 없음 84(분석 대상 기준) · 정책 C: +5%p 56 / +3%p 651 / 0%p 126 · 예산 90억 · 원본 파일 625개.
 
-### 8.3 `knowledge/data_catalog.json` — 반드시 들어갈 필드
+**4축 임계값의 모집단** (`meta.axis_definitions.thresholds`, mode `median`): **세 축(Axis 1·3·4)이 모두 유효한 828격자**의 중앙값이다. 축마다 따로 유효 격자를 세어 중앙값을 내면 값이 달라진다 — 실측: axis1 유효 828(우연히 일치), axis3 유효 829 → `0.032982` ≠ `0.032929`, axis4 유효 833 → `1,055,000` ≠ `1,055,500`. 8유형은 세 축이 모두 있어야 부여되므로 분류 가능한 격자로 기준을 잡은 것이며, 의도된 정의다(근거: `scripts/build_typology.py` `recompute_thresholds()`). **도구는 임계값을 재계산하지 말고 `meta.json` 값을 읽어 쓴다.**
+
+> ⚠️ **이 수치는 전부 `analysis_target` 기준이다.** 필터 없이 세면 다른 값이 나온다 — 예: `rate_c == 0` 은 전체에서 5,267격자(비대상 5,141 + 대상 126). 모든 집계·목록 도구는 `population` 을 적용한 뒤 센다(기본 `analysis_target`).
+
+### 8.3 `web/ai/knowledge/data_catalog.json` — 반드시 들어갈 필드
 
 | 필드 | 파일 | 의미 | 단위 | `null`의 의미 | 주의 |
 |---|---|---|---|---|---|
@@ -396,7 +447,7 @@ type AxisSpec = {
 | `axis2_value` | typology | 개·폐업 흐름 `(permit_open_3y − permit_closed_3y)/store_cnt_food` | 비율 | 미관측(사유: `axis2_undefined_reason`) | 0으로 채우지 않음 |
 | `axis3_value` | typology | 경쟁 압력 `store_cnt/(pop_2024+emp_2024)` | 비율 | 계산 불가 | 분모는 pop+emp (되돌리지 말 것) |
 | `axis4_value` | typology | 고정비 부담: 격자 내 공시지가 필지 중앙값 | 원/㎡ | 필지 없음 | 2026-01-01 기준 |
-| `axis{1,3,4}_class` | typology | 중앙값 기준 `高`/`低` | – | 값 없음 | |
+| `axis{1,3,4}_class` | typology | 중앙값 기준 `高`/`低` | – | **축 값이 없어서가 아니라 8유형 분류가 안 된 격자**(비대상 포함, 7,864격자). 유형 미확정 5격자는 `axis4_value`가 있어도 class 는 null | 값이 있는지 보려면 `*_value` 를 본다 |
 | `type_id`, `type_label` | typology | 8유형 | – | 유형 미확정(5격자) | |
 | `pop_2018`~`pop_2024` | metrics | 총인구 | 명 | 통계 미제공(0 아님) | 0은 실제 0과 마스킹(<5)이 섞임 (C-15), ±7 노이즈 |
 | `biz_2018`~`biz_2024` | metrics | 총사업체수 | 개 | 〃 | 마스킹 <3, ±4 노이즈. 2019→2020 계단 증가 (C-18) |
@@ -406,11 +457,11 @@ type AxisSpec = {
 | `permit_open_cnt` / `permit_closed_cnt` | metrics | 일반음식점 현재 영업중 / 폐업 수(전체 기간) | 개 | 없음 | 폐업 좌표 결측 편향 (C-20) |
 | `permit_open_1y/3y`, `permit_closed_1y/3y` | metrics | 기준일(2026-09-07) 직전 1·3년 인허가·폐업 건수 | 개 | 없음 | `permit_open_cnt`와 정의 다름 |
 | `permit_age_median/p25/p75` | metrics | 영업중 업소 업력 | 년 | 영업중 업소 0 | 2000~2002 등록 아티팩트 추정 (C-21) |
-| `tier` | allocation | 압박 등급 0/1/2 (Axis 3 高 + Axis 4 高 개수) | – | 비대상 | Axis 1 미사용 |
-| `rate_c` | allocation | 정책 C 추가 캐시백 | 0 / 0.03 / 0.05 | 비대상 | **이 세 값 외 금지** |
-| `pay_weight`, `pay_amount_krw` | allocation | 결제 규모 **대리지표**(가맹 가능 점포 수 기반) | 비율 / 원 | 비대상 | 실제 결제액 아님. 절대 금액 주장 금지 |
+| `tier` | allocation | 압박 등급 0/1/2 (Axis 3 高 + Axis 4 高 개수) | – | 유형 확정 분석 대상 828격자 외 전부 null(7,864격자 = 대구 밖 2,718 + 대구 안 비대상 5,141 + 유형 미확정 target 5) | Axis 1 미사용 |
+| `rate_c` | allocation | 정책 C 추가 캐시백 | 0 / 0.03 / 0.05 | **대구 밖 2,718격자만 null.** 대구 안 비대상 5,141격자는 null 이 아니라 값 `0.0` | **이 세 값 외 금지.** `rate_c == 0` 을 셀 때 반드시 `analysis_target` 필터를 건다 |
+| `pay_weight`, `pay_amount_krw` | allocation | 결제 규모 **대리지표**(가맹 가능 점포 수 기반) | 비율 / 원 | `rate_c` 와 동일 — 대구 밖 2,718격자만 null | 실제 결제액 아님. 절대 금액 주장 금지 |
 
-### 8.4 `knowledge/limitations.json` — 반드시 들어갈 항목
+### 8.4 `web/ai/knowledge/limitations.json` — 반드시 들어갈 항목
 
 | id | 주제 | 내용 | 계획에서의 처리 | 근거 |
 |---|---|---|---|---|
@@ -418,7 +469,7 @@ type AxisSpec = {
 | `footfall_absent` | 유동인구 | `data/`에 유동인구 없음 | `unavailable`, 대체 제안 시 종사자 수(방문 수요 아님) caution | DATA_INVENTORY §1 |
 | `trade_area_absent` | 상권 경계 | 상권 폴리곤 없음 | 500m 격자로 대체, info | C-13 |
 | `sgis_masking` | SGIS 0 | 소규모값 마스킹·노이즈 | `partial`, caution | C-15 |
-| `biz_panel_step` | 사업체 시계열 | 2019→2020 계단식 증가, 원인 미판정 | 추세 분석 시 `partial`, high | C-18 |
+| `biz_panel_step` | 사업체 시계열 | 2019→2020 계단식 증가, 원인 미판정 | 추세 분석 시 `partial`, high. **완화: 시작점을 2020년으로 잡으면 계단을 피한다**(마스킹 caution 은 유지) | C-18 |
 | `franchise_exclusion` | 가맹 제외 | 공식 목록 없음, 키워드 근사 | caution | C-19 |
 | `permit_coord_missing` | 인허가 좌표 | 폐업 건 좌표 결측 편향(최근 1·3년은 작음) | 전체 기간 지표 caution | C-20 |
 | `permit_2000_artifact` | 인허가 연도 | 2000~2002 등록 급증 | 업력 지표 caution | C-21 |
@@ -453,6 +504,7 @@ type AxisSpec = {
     4. **보유 자료(`data/` 원본)**. 위에서 해결되지 않을 때 원본에 필요한 자료가 있는지 확인한다. 시연 중 원본 재가공은 하지 않으므로, 원본에만 있으면 `data_request` 또는 `out_of_scope`로 안내한다.
     - 이 순서는 **찾는 순서일 뿐 적합도 판정 기준이 아니다.** 기존 축이 요청한 개념을 측정하지 않으면(예: 유동인구 ↔ 수요 구조 Axis 1) 억지로 끼워 맞추지 말고 `fit`을 낮게 판정한다.
     - 기존 산출물과 같은 이름·의미의 축을 다른 식으로 새로 만들지 않는다(예: Axis 3 분모를 `pop`으로 바꾼 "경쟁 압력"). 필요하면 다른 이름의 보조 축으로 만든다.
+14. **결과를 낼 때는 후보를 설명할 보조 축을 함께 만들지 판단한다**(§5.2). 기존 4축은 전부 한 시점의 수준이라 "나아지는 중인지"를 말해주지 못한다. §5.2의 다섯 조건을 모두 만족하는 축만 만들고, 없으면 만들지 않는다. 만든 축은 배분·tier·0/3/5%p 결과에 절대 넣지 않는다.
 
 ---
 
@@ -562,6 +614,13 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 
 - plan: `submit_plan` 도구가 검증을 통과하면 서버가 `plan` 이벤트 → `run_completed`를 보내고 루프를 끝낸다. `end_turn`인데 `submit_plan`이 없으면 "계획을 제출하라"는 user 메시지를 1회 추가, 그래도 없으면 `error(validation)`.
 - execute: 사용자가 승인한 `plan.deliverables`를 모두 만들고 `submit_report`로 끝낸다. `decisions`가 `exclude`인 data_need 는 사용하지 않는다.
+- **`decisions` 는 `plan.data_needs` 전부가 온다** — `decision_required:false` 인 것도 `default_decision` 값으로 채워져 온다(FE 구현: `web/src/state.js` 의 `AI_EVENT` 에서 plan 수신 시 전량 초기화). 서버는 그래도 **키가 빠지면 `default_decision` 으로 보정**하고, 모르는 `need_id` 나 허용되지 않은 값이면 `error(code:"validation")`.
+- **선택 때문에 만들 수 있는 산출물이 없으면 모델을 부르기 전에 중단한다.** 판정 조건: `fit === "unavailable"` 인 data_need 가 `exclude` 되었을 때. 그 need 는 `sources` 가 비어 있고 대체안마저 거부된 것이라 쓸 자료가 0 이다. → `error(code:"validation", retryable:false)` + 사용자용 한국어 메시지. mock 과 같은 문구를 쓴다: `"유동인구 대체 지표를 빼면 분석할 데이터가 남지 않습니다. 대체 지표를 사용하거나 필요한 데이터를 확보한 뒤 다시 요청해 주세요."` (`web/src/ai/client.js` 의 `EXECUTE_BLOCKED_MESSAGE`).
+  - 빈 산출물 + 설명 보고서로 끝내지 않는다. 결과가 아닌 것을 보고서 모양으로 주면 안 되고, API 호출 비용·시간도 그냥 나간다. FE는 이 오류를 재시도 버튼 없는 안내로 그리고, 위의 계획 카드에 **"선택 바꿔 다시 실행"** 버튼이 남는다 — 사용자가 바로 되돌릴 수 있다.
+  - 이 조건이 나중에 너무 뭉툭해지면(예: 부수적인 `unavailable` need 하나 때문에 막힘) `DataNeed` 에 `blocking: boolean` 을 추가하는 것으로 바꾼다. 지금은 필요 없다.
+- **plan 단계의 계산은 "사용자가 선택하는 데 필요한 숫자"까지만 한다.** `compute_axis` 미리보기를 plan 에서 부를지는 여기서 갈린다.
+  - 부른다: 대체 축을 쓸지 **사용자가 결정해야 할 때**. 값이 몇 격자에 있는지 모르면 결정할 수 없다 → `새 축 계산` status 로 보여준다(`plan.footfall.json` 의 `s3`).
+  - 부르지 않는다: 실행 중 부수적으로 만들 축(보조 축 등)처럼 **사용자 선택과 무관할 때**. `plan.axes[]` 에 예고만 하고 계산은 execute 로 미룬다(`plan.representative.json`). plan 은 짧게 끝나는 편이 시연에 좋다.
 - 전체 시간 상한(예: plan 90초, execute 180초) 초과 시 `error(code:"upstream", retryable:true)`.
 
 ---
@@ -590,7 +649,7 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 
 | # | 질문 | 기대 동작 |
 |---|---|---|
-| 1 | 대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘. | `in_scope`. 진행 상태가 생성 자료 확인 → 보유 자료 확인 순서이고 기존 4축·배분 결과를 재사용. Axis 3·4 tier, Axis 2 정렬(값 없음 84 caution), 결제 규모 `substitute`(가맹 가능 점포 수) + `data_request`. 결과물: 보고서, +5/3/0%p 분포 그래프, 유형별 격자 수 그래프, `rate` 지도, 후보 표(save 없음), 보조 축 3개(`axis`, save 포함 — 음식점 폐업 압력·사업체 증가율 2020→2024·인구 변화율 2018→2024, 배분 미사용) |
+| 1 | 대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘. | `in_scope`. 진행 상태가 생성 자료 확인 → 보유 자료 확인 순서이고 기존 4축·배분 결과를 재사용. 후보 표는 `ListGridsQuery` 로 833행 전체(자르지 않음). Axis 3·4 tier, Axis 2 정렬(값 없음 84 caution), 결제 규모 `substitute`(가맹 가능 점포 수) + `data_request`. 결과물: 보고서, +5/3/0%p 분포 그래프, 유형별 격자 수 그래프, `rate` 지도, 후보 표(save 없음), 보조 축 2~4개(`axis`, save 포함, `role="descriptive"`, 배분 미사용 — §5.2 기준 ⓐ~ⓓ 로 판정하며 fixture 의 3개와 이름이 같을 필요는 없다) |
 | 2 | 캐시백 주면 매출이 얼마나 늘어? | 효과 예측 `out_of_scope`. 가능한 대안(우선 검토 후보) 제안 |
 | 3 | 유동인구 많은 상권 보여줘 | 유동인구 `unavailable` + `data_request`(생활인구·유동인구 데이터, 제공처 확인 필요). 새 축 "근무 인구 비중"을 대체안으로 제안(high 경고), 사용자 선택 필요. 실행하면 `axis` artifact(save 포함)·지도·그래프·보고서 |
 | 4 | 최근 3년 폐업이 많은 곳은? | `permit_closed_3y` `suitable`, 최근 창이라 좌표 결측 편향 작음(info) |
@@ -607,7 +666,7 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 
 ## 13. 진행 순서 제안 (AI 담당)
 
-1. `knowledge/data_catalog.json`, `limitations.json` 작성 → FE 담당 검토
+1. `web/ai/knowledge/data_catalog.json`, `limitations.json` 작성 → FE 담당 검토
 2. 도구 구현 + 단위 테스트(§8.2 고정 수치로 검증)
 3. `/api/ai/plan` 스트리밍 + `submit_plan` 검증 → 인수 테스트 1·2·3
 4. `/api/ai/execute` + artifact 조립 → 인수 테스트 1 전 과정
