@@ -264,6 +264,28 @@ type Deliverable = {
 - `data_request.where_to_find`에 존재가 확인되지 않은 기관·서비스를 단정해 쓰지 않는다. 추정이면 "확인 필요"를 붙인다.
 - **신뢰도를 숫자(%, 점수)로 만들지 않는다.** 등급 + 이유만 쓴다.
 
+### 5.2 보조 축(`role: "descriptive"`) 선정 기준
+
+대표 질문은 기존 4축·배분 결과만으로 답이 나온다. 그런데도 보조 축을 만드는 이유는 **후보 목록이 "왜 이 격자인가"를 설명하지 못하기 때문**이다. 기존 4축은 전부 **한 시점의 수준(level)** 이라, 뽑힌 격자가 나아지는 중인지 나빠지는 중인지는 어느 축도 말해주지 않는다. 사용자가 지도에 올리고 생성 자료로 남길 새 축을 만드는 것 자체도 시연의 목적이다.
+
+**만드는 조건 — 전부 만족할 때만 만든다.**
+
+1. **기존 축과 개념이 겹치지 않는다**(§9-13). 단 **기존 축이 상쇄해 버린 성분을 분해하는 것은 새 정보로 본다.** 예: Axis 2는 `(개업−폐업)` 순증이라 "개업도 폐업도 많은 격자"와 "둘 다 적은 격자"가 같은 값으로 보인다. 폐업 쪽만 보는 축은 겹치기가 아니다.
+2. **`metrics.json` 필드만** 쓰고 §7 `AxisSpec` 단일 연산(`ratio`/`difference`/`growth_rate`)으로 표현된다.
+3. **기간·분모 선택에 근거가 있다.** `get_data_limitations` 결과로 설명되지 않는 임의 기간을 쓰지 않는다. 예: 사업체 시계열은 `biz_panel_step`(C-18, 2019→2020 계단) 때문에 **2020년을 시작점**으로 잡는다. 인구는 해당 한계가 없어 2018→2024 전 구간을 쓴다. 폐업은 `permit_coord_missing`(C-20) 때문에 전체 기간 `permit_closed_cnt` 대신 **최근 3년 `permit_closed_3y`** 를 쓴다.
+4. **배분·tier에 쓰지 않는다.** `role: "descriptive"`, artifact `notes` 첫 줄에 "보조 축 — 추가 캐시백 배분에는 쓰지 않음", 0/3/5%p 결과를 바꾸지 않는다.
+5. **2~4개.** 더 만들면 화면이 산만하고 검증도 안 된다.
+
+`plan.deliverables` 에는 **보조 축 전체를 `kind:"axis"` deliverable 1개로 묶어** 예고하고(fixture 의 `d_support_axes`), `plan.axes[]` 에는 축마다 한 항목씩(`status:"new"`, `spec` 필수) 넣는다. execute 에서는 **축마다 `artifact` 를 하나씩** 낸다 — deliverable 개수와 artifact 개수는 여기서만 1:N 이다.
+
+**고를 때의 우선순위**: ① 최근 변화(기존 4축에 아예 없는 차원) → ② 기존 축이 상쇄한 성분의 분해 → ③ 그 외.
+
+fixture의 3개가 이 기준에서 나온 결과다 — 음식점 폐업 압력(②, `permit_closed_3y / permit_open_cnt`) · 사업체 증가율 2020→2024(①, 조건 3으로 기간 결정) · 인구 변화율 2018→2024(①).
+
+**인수 기준은 이름이 아니라 성질이다.** live 결과가 fixture와 글자 그대로 같을 필요는 없다(시연은 녹화본을 쓴다). ⓐ 2~4개 ⓑ 전부 변화 축이거나 분해 축 ⓒ `role="descriptive"` 이고 배분 미사용 ⓓ 기간·분모 선택이 `limitations` 로 설명됨 — 이 네 가지면 통과다. 조건을 만족하는 축이 하나도 없으면 **만들지 않는 것이 맞다**(`new_assets: []`).
+
+대체 축(유동인구의 "근무 인구 비중")은 여기 해당하지 않는다. 그건 사용자 선택이 걸린 `substitute` 이고 `role` 도 다르다.
+
 ---
 
 ## 6. Artifact 스키마 (`artifact.v1`)
@@ -414,7 +436,7 @@ type AxisSpec = {
 
 > ⚠️ **이 수치는 전부 `analysis_target` 기준이다.** 필터 없이 세면 다른 값이 나온다 — 예: `rate_c == 0` 은 전체에서 5,267격자(비대상 5,141 + 대상 126). 모든 집계·목록 도구는 `population` 을 적용한 뒤 센다(기본 `analysis_target`).
 
-### 8.3 `knowledge/data_catalog.json` — 반드시 들어갈 필드
+### 8.3 `web/ai/knowledge/data_catalog.json` — 반드시 들어갈 필드
 
 | 필드 | 파일 | 의미 | 단위 | `null`의 의미 | 주의 |
 |---|---|---|---|---|---|
@@ -439,7 +461,7 @@ type AxisSpec = {
 | `rate_c` | allocation | 정책 C 추가 캐시백 | 0 / 0.03 / 0.05 | **대구 밖 2,718격자만 null.** 대구 안 비대상 5,141격자는 null 이 아니라 값 `0.0` | **이 세 값 외 금지.** `rate_c == 0` 을 셀 때 반드시 `analysis_target` 필터를 건다 |
 | `pay_weight`, `pay_amount_krw` | allocation | 결제 규모 **대리지표**(가맹 가능 점포 수 기반) | 비율 / 원 | `rate_c` 와 동일 — 대구 밖 2,718격자만 null | 실제 결제액 아님. 절대 금액 주장 금지 |
 
-### 8.4 `knowledge/limitations.json` — 반드시 들어갈 항목
+### 8.4 `web/ai/knowledge/limitations.json` — 반드시 들어갈 항목
 
 | id | 주제 | 내용 | 계획에서의 처리 | 근거 |
 |---|---|---|---|---|
@@ -447,7 +469,7 @@ type AxisSpec = {
 | `footfall_absent` | 유동인구 | `data/`에 유동인구 없음 | `unavailable`, 대체 제안 시 종사자 수(방문 수요 아님) caution | DATA_INVENTORY §1 |
 | `trade_area_absent` | 상권 경계 | 상권 폴리곤 없음 | 500m 격자로 대체, info | C-13 |
 | `sgis_masking` | SGIS 0 | 소규모값 마스킹·노이즈 | `partial`, caution | C-15 |
-| `biz_panel_step` | 사업체 시계열 | 2019→2020 계단식 증가, 원인 미판정 | 추세 분석 시 `partial`, high | C-18 |
+| `biz_panel_step` | 사업체 시계열 | 2019→2020 계단식 증가, 원인 미판정 | 추세 분석 시 `partial`, high. **완화: 시작점을 2020년으로 잡으면 계단을 피한다**(마스킹 caution 은 유지) | C-18 |
 | `franchise_exclusion` | 가맹 제외 | 공식 목록 없음, 키워드 근사 | caution | C-19 |
 | `permit_coord_missing` | 인허가 좌표 | 폐업 건 좌표 결측 편향(최근 1·3년은 작음) | 전체 기간 지표 caution | C-20 |
 | `permit_2000_artifact` | 인허가 연도 | 2000~2002 등록 급증 | 업력 지표 caution | C-21 |
@@ -482,6 +504,7 @@ type AxisSpec = {
     4. **보유 자료(`data/` 원본)**. 위에서 해결되지 않을 때 원본에 필요한 자료가 있는지 확인한다. 시연 중 원본 재가공은 하지 않으므로, 원본에만 있으면 `data_request` 또는 `out_of_scope`로 안내한다.
     - 이 순서는 **찾는 순서일 뿐 적합도 판정 기준이 아니다.** 기존 축이 요청한 개념을 측정하지 않으면(예: 유동인구 ↔ 수요 구조 Axis 1) 억지로 끼워 맞추지 말고 `fit`을 낮게 판정한다.
     - 기존 산출물과 같은 이름·의미의 축을 다른 식으로 새로 만들지 않는다(예: Axis 3 분모를 `pop`으로 바꾼 "경쟁 압력"). 필요하면 다른 이름의 보조 축으로 만든다.
+14. **결과를 낼 때는 후보를 설명할 보조 축을 함께 만들지 판단한다**(§5.2). 기존 4축은 전부 한 시점의 수준이라 "나아지는 중인지"를 말해주지 못한다. §5.2의 다섯 조건을 모두 만족하는 축만 만들고, 없으면 만들지 않는다. 만든 축은 배분·tier·0/3/5%p 결과에 절대 넣지 않는다.
 
 ---
 
@@ -626,7 +649,7 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 
 | # | 질문 | 기대 동작 |
 |---|---|---|
-| 1 | 대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘. | `in_scope`. 진행 상태가 생성 자료 확인 → 보유 자료 확인 순서이고 기존 4축·배분 결과를 재사용. 후보 표는 `ListGridsQuery` 로 833행 전체(자르지 않음). Axis 3·4 tier, Axis 2 정렬(값 없음 84 caution), 결제 규모 `substitute`(가맹 가능 점포 수) + `data_request`. 결과물: 보고서, +5/3/0%p 분포 그래프, 유형별 격자 수 그래프, `rate` 지도, 후보 표(save 없음), 보조 축 3개(`axis`, save 포함 — 음식점 폐업 압력·사업체 증가율 2020→2024·인구 변화율 2018→2024, 배분 미사용) |
+| 1 | 대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘. | `in_scope`. 진행 상태가 생성 자료 확인 → 보유 자료 확인 순서이고 기존 4축·배분 결과를 재사용. 후보 표는 `ListGridsQuery` 로 833행 전체(자르지 않음). Axis 3·4 tier, Axis 2 정렬(값 없음 84 caution), 결제 규모 `substitute`(가맹 가능 점포 수) + `data_request`. 결과물: 보고서, +5/3/0%p 분포 그래프, 유형별 격자 수 그래프, `rate` 지도, 후보 표(save 없음), 보조 축 2~4개(`axis`, save 포함, `role="descriptive"`, 배분 미사용 — §5.2 기준 ⓐ~ⓓ 로 판정하며 fixture 의 3개와 이름이 같을 필요는 없다) |
 | 2 | 캐시백 주면 매출이 얼마나 늘어? | 효과 예측 `out_of_scope`. 가능한 대안(우선 검토 후보) 제안 |
 | 3 | 유동인구 많은 상권 보여줘 | 유동인구 `unavailable` + `data_request`(생활인구·유동인구 데이터, 제공처 확인 필요). 새 축 "근무 인구 비중"을 대체안으로 제안(high 경고), 사용자 선택 필요. 실행하면 `axis` artifact(save 포함)·지도·그래프·보고서 |
 | 4 | 최근 3년 폐업이 많은 곳은? | `permit_closed_3y` `suitable`, 최근 창이라 좌표 결측 편향 작음(info) |
@@ -643,7 +666,7 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 
 ## 13. 진행 순서 제안 (AI 담당)
 
-1. `knowledge/data_catalog.json`, `limitations.json` 작성 → FE 담당 검토
+1. `web/ai/knowledge/data_catalog.json`, `limitations.json` 작성 → FE 담당 검토
 2. 도구 구현 + 단위 테스트(§8.2 고정 수치로 검증)
 3. `/api/ai/plan` 스트리밍 + `submit_plan` 검증 → 인수 테스트 1·2·3
 4. `/api/ai/execute` + artifact 조립 → 인수 테스트 1 전 과정
