@@ -25,4 +25,6 @@ dist-ssr
 
 # 로컬 환경변수 (.env.example 만 커밋)
 .env
+
+# AI 실행 녹화 원본 (선별본만 public/ai-recordings/ 로 복사해 커밋)
 ai/recordings/

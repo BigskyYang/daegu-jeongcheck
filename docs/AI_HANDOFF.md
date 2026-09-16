@@ -410,6 +410,8 @@ type AxisSpec = {
 - **`population` 필터를 먼저 적용하고 센다.** `null` 의 의미가 필드마다 다르다(§8.3): `rate_c`·`pay_*` 는 대구 밖만 null, `tier`·`axis*_class` 는 유형 확정 대상 외 전부 null. 필터를 빼면 고정 수치(§8.2)와 어긋난다.
 - **`build_table` 의 행 전체는 artifact 로만 간다.** 모델에는 `{artifact_id, n_rows}` 요약만 돌려준다. 그래서 833행이어도 모델 컨텍스트에 부담이 없고, 상위 N 개로 자르지 않는다(CSV 내보내기가 전체 행이어야 한다). 화면은 100행만 미리보기.
 - 후보 목록 표는 fixture(`web/src/ai/fixtures/execute.representative.json`)와 같은 결과여야 한다: 대상 `analysis_target` 833행 전체 · 열 `grid_cd, adm_dong, type_label, tier, rate_c, axis2_value, axis2_undefined_reason` · 정렬 `rate_c desc → tier desc → axis2_value asc(값 없음 뒤) → grid_cd asc` · `null` 유지. 생성 코드는 `web/scripts/build-ai-fixtures.mjs` 의 `candidateRows()`.
+- **정렬 키의 `axis2_value` 는 표에 실리는 값(소수 4자리 반올림)을 쓴다 — 원값이 아니다.** 표시값과 정렬 순서가 어긋나면 안 되고(같은 `0.0167` 두 행의 순서를 사용자가 설명할 수 없다), Axis 2 는 분모가 1~2일 때 발산하는 대리지표라 소수 5자리 차이를 우선순위로 주장할 근거가 없다. 반올림 후 동점은 마지막 키 `grid_cd asc` 가 깬다 — 이 키는 그러라고 있는 것이고, 원값으로 정렬하면 사실상 한 번도 쓰이지 않는다. 실측상 이 규칙이 실제로 갈리는 곳은 833행 중 한 쌍(`마마02a64a` 0.016666… · `라마98b64b` 0.016736…)뿐이다.
+- 구현은 특례를 두지 말고 **행을 만들 때(projection) 실수 열을 소수 4자리로 반올림**하고 그 행 값으로 정렬한다. 그러면 화면·CSV·정렬이 언제나 같은 값을 본다. 정수 열(원·격자 수)은 반올림해도 그대로다. 4자리에서 0이 되어버리는 축이 있으면 그 축은 표 열로 쓰지 말고 지도·분위수로 보여준다.
 
 ---
 
@@ -440,11 +442,13 @@ type AxisSpec = {
 
 | 필드 | 파일 | 의미 | 단위 | `null`의 의미 | 주의 |
 |---|---|---|---|---|---|
+| `grid_cd` | 공통 | SGIS 500m 격자코드(8자) — 세 파일의 조인 키 | – | 없음 | 세 파일 모두 같은 8,692행 프레임, 키 집합 동일(실측) |
 | `in_daegu` | typology | 격자 중심점이 대구 안 | bool | – | |
 | `analysis_target` | typology | `in_daegu && store_cnt >= 10` | bool | – | |
 | `adm_dong` | typology | 행정동 이름 | – | – | **시군구 필드는 웹 데이터에 없다** |
 | `axis1_value` | typology | 수요 구조 `emp_2024/pop_2024` | 비율 | 계산 불가 | tier 계산에 쓰지 않음 |
-| `axis2_value` | typology | 개·폐업 흐름 `(permit_open_3y − permit_closed_3y)/store_cnt_food` | 비율 | 미관측(사유: `axis2_undefined_reason`) | 0으로 채우지 않음 |
+| `axis2_value` | typology | 개·폐업 흐름 `(permit_open_3y − permit_closed_3y)/store_cnt_food` | 비율 | 미관측(사유: `axis2_undefined_reason`) | 0으로 채우지 않음. ⚠️ **분모 `store_cnt_food` 는 마스터 테이블에만 있고 웹 데이터 3개 파일에는 없다** — 도구로 조회·재계산할 수 없으니 "분모 크기를 함께 보여준다" 같은 지침을 쓰지 말 것. 분모 감각이 필요하면 `permit_open_cnt`(일반음식점 영업중 수)가 가장 가깝지만 출처가 달라 같은 수가 아니다 |
+| `axis2_undefined_reason` | typology | Axis 2 가 `null` 인 사유 | – | Axis 2 에 값이 있으면 null | 값은 `최근3년 개폐업 0건` · `음식 점포 0` 두 가지뿐(실측). §7 `ListGridsQuery` 의 후보 표 열 |
 | `axis3_value` | typology | 경쟁 압력 `store_cnt/(pop_2024+emp_2024)` | 비율 | 계산 불가 | 분모는 pop+emp (되돌리지 말 것) |
 | `axis4_value` | typology | 고정비 부담: 격자 내 공시지가 필지 중앙값 | 원/㎡ | 필지 없음 | 2026-01-01 기준 |
 | `axis{1,3,4}_class` | typology | 중앙값 기준 `高`/`低` | – | **축 값이 없어서가 아니라 8유형 분류가 안 된 격자**(비대상 포함, 7,864격자). 유형 미확정 5격자는 `axis4_value`가 있어도 class 는 null | 값이 있는지 보려면 `*_value` 를 본다 |
@@ -460,6 +464,7 @@ type AxisSpec = {
 | `tier` | allocation | 압박 등급 0/1/2 (Axis 3 高 + Axis 4 高 개수) | – | 유형 확정 분석 대상 828격자 외 전부 null(7,864격자 = 대구 밖 2,718 + 대구 안 비대상 5,141 + 유형 미확정 target 5) | Axis 1 미사용 |
 | `rate_c` | allocation | 정책 C 추가 캐시백 | 0 / 0.03 / 0.05 | **대구 밖 2,718격자만 null.** 대구 안 비대상 5,141격자는 null 이 아니라 값 `0.0` | **이 세 값 외 금지.** `rate_c == 0` 을 셀 때 반드시 `analysis_target` 필터를 건다 |
 | `pay_weight`, `pay_amount_krw` | allocation | 결제 규모 **대리지표**(가맹 가능 점포 수 기반) | 비율 / 원 | `rate_c` 와 동일 — 대구 밖 2,718격자만 null | 실제 결제액 아님. 절대 금액 주장 금지 |
+| `budget_c_krw` | allocation | 정책 C 의 격자별 배정액 | 원 | `rate_c` 와 동일 | 유형별 예산 비중(유형 8 = 42.24%)이 이 값의 합에서 나온다 (§8.2) |
 
 ### 8.4 `web/ai/knowledge/limitations.json` — 반드시 들어갈 항목
 
