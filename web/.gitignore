@@ -25,3 +25,4 @@ dist-ssr
 
 # 로컬 환경변수 (.env.example 만 커밋)
 .env
+ai/recordings/
