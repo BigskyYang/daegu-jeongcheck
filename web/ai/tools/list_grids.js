@@ -7,11 +7,19 @@ import { filterByPopulation, matchesFilter } from './_shared.js'
 
 const HARD_LIMIT = 5000
 
+// §7(개정판): 실수 열은 projection 시점에 소수 4자리로 반올림하고, 정렬은 그 반올림된 행 값으로
+// 한다 — 표시값과 정렬 순서가 어긋나면 안 된다(같은 "0.0167" 두 행의 순서를 사용자가 설명할 수
+// 없다). 특례를 두지 않는다: 정수 열은 4자리로 반올림해도 값이 그대로이므로 이 처리 하나로
+// 정수·실수 열 모두 옳다. axis2_value 만을 위한 별도 분기가 필요 없는 이유다.
+function round4(value) {
+  return typeof value === 'number' ? Math.round(value * 10000) / 10000 : value
+}
+
 function getValue(row, column, ctx) {
-  if (column in row) return row[column] ?? null
+  if (column in row) return round4(row[column] ?? null)
   // metrics.json 필드가 아니라 이번 run 에서 compute_axis 로 만든 축 id 일 수 있다(§7 columns 설명).
   const axisEntry = ctx.axisValues?.get(column)
-  if (axisEntry) return axisEntry.values[row.grid_cd] ?? null
+  if (axisEntry) return round4(axisEntry.values[row.grid_cd] ?? null)
   throw new Error(`알 수 없는 열: ${column} (metrics.json 필드도 아니고, 이번 run 에서 compute_axis 로 만든 축도 아님)`)
 }
 
