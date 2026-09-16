@@ -1,0 +1,58 @@
+// docs/AI_HANDOFF.md §7 ListGridsQuery. build_table 이 query 모양(columns 있음)을 보고 이 함수로
+// 분기한다(aggregate_grids.js 와는 별도 — "집계와 용도가 다르다, 묶지 않는다"). 격자 1개 = 1행.
+// 상위 N 으로 자르지 않고 서버 하드 상한 5,000행만 둔다(§7). 행 전체는 이 함수가 다 만들고,
+// build_table 이 그중 result 에는 개수만, artifact 에는 행 전체를 담아 돌려준다.
+
+import { filterByPopulation, matchesFilter } from './_shared.js'
+
+const HARD_LIMIT = 5000
+
+function getValue(row, column, ctx) {
+  if (column in row) return row[column] ?? null
+  // metrics.json 필드가 아니라 이번 run 에서 compute_axis 로 만든 축 id 일 수 있다(§7 columns 설명).
+  const axisEntry = ctx.axisValues?.get(column)
+  if (axisEntry) return axisEntry.values[row.grid_cd] ?? null
+  throw new Error(`알 수 없는 열: ${column} (metrics.json 필드도 아니고, 이번 run 에서 compute_axis 로 만든 축도 아님)`)
+}
+
+function compareValues(a, b, direction = 'asc', nulls = 'last') {
+  const aNull = a == null
+  const bNull = b == null
+  if (aNull && bNull) return 0
+  if (aNull) return nulls === 'first' ? -1 : 1
+  if (bNull) return nulls === 'first' ? 1 : -1
+  if (a === b) return 0
+  const cmp = a < b ? -1 : 1
+  return direction === 'desc' ? -cmp : cmp
+}
+
+export function listGrids(input, ctx = {}) {
+  const { population = 'analysis_target', filter, columns, sort, limit } = input ?? {}
+  if (!Array.isArray(columns) || columns.length === 0) throw new Error('columns 는 최소 1개 필요함')
+
+  // population 필터를 먼저 적용한 뒤에만 나머지를 계산한다 — aggregate_grids.js 와 같은 규칙,
+  // 같은 구현(_shared.js)을 쓴다. 여기서만 따로 구현하면 두 도구의 population 해석이 갈릴 위험이 있다.
+  const filtered = filterByPopulation(population).filter((row) => matchesFilter(row, filter))
+
+  let rows = filtered.map((row) => {
+    const out = {}
+    for (const col of columns) out[col] = getValue(row, col, ctx)
+    return out
+  })
+
+  if (Array.isArray(sort) && sort.length) {
+    rows.sort((a, b) => {
+      for (const { field, direction, nulls } of sort) {
+        const cmp = compareValues(a[field], b[field], direction, nulls)
+        if (cmp !== 0) return cmp
+      }
+      return 0
+    })
+  }
+
+  const n_rows_used = rows.length
+  const effectiveLimit = typeof limit === 'number' ? Math.min(limit, HARD_LIMIT) : HARD_LIMIT
+  rows = rows.slice(0, effectiveLimit)
+
+  return { rows, n_rows_used }
+}

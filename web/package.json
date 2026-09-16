@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:ai": "node --test ai/tests"
+    "test:ai": "node --test \"ai/tests/**/*.test.js\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",

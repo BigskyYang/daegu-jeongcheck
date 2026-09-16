@@ -16,9 +16,18 @@
     "axis1_class/axis3_class/axis4_class: 값이 null인 것은 axis*_value 자체가 없어서가 아니라 '그 격자가 8유형 분류에 실패했는가'로 결정된다. 실측: 유형 미확정 5격자 중 axis3_value가 null인 것은 4개, axis4_value가 null인 것은 0개(전부 값 있음)인데도 axis3_class·axis4_class는 5격자 전부 null이다. 즉 세 축 중 하나라도 결측이면 세 class 컬럼이 함께 null이 된다(격자 단위 전부-아니면-전무, TYPOLOGY.md §3.2).",
     "adm_dong: §8.3 null 의미는 '조인 실패'라고 되어 있으나 실측 결측 0건이다(828/828 매칭, TYPOLOGY.md §8.2). 조인 실패는 이론상의 null 사유이며 현재 데이터에는 발생하지 않았다.",
     "pop_2018 결측률 0.5429·permit_age_median 결측률 0.8600 — MASTER_TABLE.md §5.1 수치와 실측이 정확히 일치.",
-    "axis1_class/axis3_class/axis4_class 임계값(meta.axis_definitions.thresholds.values.*)의 모집단은 각 축 자신의 analysis_target 유효 격자가 아니라 '세 축(axis1·axis3·axis4) 모두 유효한 828격자'다(TYPOLOGY.md §6.1). 개별 유효 격자 수는 axis1_value 828(우연히 828과 일치)·axis3_value 829·axis4_value 833(전부 다름) — axis3·axis4는 828보다 많다. 이 차이 때문에 axis3_value 자체의 중앙값(0.032981530343007916, n=829)과 임계값(0.03292912133588752, n=828-교집합)이 다르다. 세부 진단·증거 격자(마마06b61a)는 axis1_class 필드 항목과 web/ai/tests/compute_axis.test.js 참고."
+    "axis1_class/axis3_class/axis4_class 임계값(meta.axis_definitions.thresholds.values.*)의 모집단은 각 축 자신의 analysis_target 유효 격자가 아니라 '세 축(axis1·axis3·axis4) 모두 유효한 828격자'다(TYPOLOGY.md §6.1). 개별 유효 격자 수는 axis1_value 828(우연히 828과 일치)·axis3_value 829·axis4_value 833(전부 다름) — axis3·axis4는 828보다 많다. 이 차이 때문에 axis3_value 자체의 중앙값(0.032981530343007916, n=829)과 임계값(0.03292912133588752, n=828-교집합)이 다르다. 세부 진단·증거 격자(마마06b61a)는 axis1_class 필드 항목과 web/ai/tests/compute_axis.test.js 참고.",
+    "grid_cd/axis2_undefined_reason/budget_c_krw (2026-09-16 추가): AI_HANDOFF.md §8.3 표에 이 셋을 위한 전용 행은 실제로 없다(재확인함, grep 결과 §8.3 표 밖에서만 언급됨 — grid_cd 는 §7 조인 키 설명, axis2_undefined_reason 은 §7 ListGridsQuery columns 주석과 axis2_value 행의 사유 참조, budget_c_krw 는 §7 join 규칙 문장뿐). '§8.3 에 행이 추가돼 있다'는 전제와 실제 문서가 달랐다 — 세 필드 다 실존은 확인됐으므로(typology/allocation.json 레코드 키 실측) 그 근거로 항목을 추가했다."
   ],
   "fields": {
+    "grid_cd": {
+      "file": "typology (metrics·allocation 도 동일 값으로 조인되는 공통 기본키)",
+      "meaning": "500m 격자코드 (8자, 예: 라마85a56a) — typology/metrics/allocation 세 파일이 이 값으로 조인된다",
+      "unit": "– (문자열)",
+      "null_meaning": "없음. 8,692격자 전부 고유값",
+      "caution": "격자 경계 SHP(GRID_CD)와 동일 형식. §7 ListGridsQuery 의 columns 에 직접 넣을 수 있는 필드다 — 정렬 기준(grid_cd asc)의 최종 동점 처리에도 쓰인다.",
+      "source": "docs/DATA_INVENTORY.md §A, §B.1; docs/WEB_DATA.md; docs/AI_HANDOFF.md §7"
+    },
     "in_daegu": {
       "file": "typology",
       "meaning": "격자 중심점이 대구광역시 행정경계 내부인지 (bnd_sido SIDO_CD='22' in-polygon)",
@@ -56,8 +65,16 @@
       "meaning": "개·폐업 흐름 = (permit_open_3y − permit_closed_3y) / store_cnt_food (최근 3년 음식점포 대비 순증률)",
       "unit": "비율",
       "null_meaning": "최근 3년 개·폐업 합이 0 이거나 store_cnt_food=0 이면 null(\"동태 미관측\"). analysis_target 833 중 84격자(유형 확정 828 기준 82격자). 사유는 axis2_undefined_reason 에 문자열로 남음 — 실측 값은 정확히 '최근3년 개폐업 0건' 또는 '음식 점포 0' 둘뿐",
-      "caution": "0으로 채우지 않는다 — '순증 0(개업=폐업)'과 '동태 미관측'은 의미가 다르다. 유형 내 순위(정렬)에만 쓰고 분류(1단계)에는 쓰지 않는다. store_cnt_food 가 1~2인 격자에서 지표가 발산한다(max +2.000, 유형 5·7에 몰림) — 값을 보여줄 때 store_cnt_food(분모 크기)를 함께 표시해야 한다.",
+      "caution": "0으로 채우지 않는다 — '순증 0(개업=폐업)'과 '동태 미관측'은 의미가 다르다. 유형 내 순위(정렬)에만 쓰고 분류(1단계)에는 쓰지 않는다. store_cnt_food(음식점포 분모 크기)가 1~2인 격자에서 지표가 발산한다(max +2.000, 유형 5·7에 몰림) — 해석 시 발산 위험을 caution으로 알린다. ⚠️ store_cnt_food 자체는 typology/metrics/allocation.json 어디에도 없는 필드다(마스터 파이프라인 내부 계산용) — '분모 크기를 함께 표시하라'는 지시는 이 세 도구가 조회 가능한 값으로는 이행할 수 없으므로 하지 않는다.",
       "source": "docs/TYPOLOGY.md §3, §3.1, §5.3, §9.1, §9.2, §9.3"
+    },
+    "axis2_undefined_reason": {
+      "file": "typology",
+      "meaning": "axis2_value 가 미관측(null)인 사유 — §7 ListGridsQuery 후보 표의 열",
+      "unit": "– (문자열)",
+      "null_meaning": "axis2_value 가 정의된 격자는 이 필드가 null (사유가 없다는 뜻 — 결측이 아니라 '해당 없음')",
+      "caution": "실측 값은 정확히 두 가지뿐이다: '최근3년 개폐업 0건' 또는 '음식 점포 0'. 이 문자열을 임의로 바꿔 쓰지 않는다 — 그대로 인용한다.",
+      "source": "docs/TYPOLOGY.md §9.2, §10.1; web/ai/tests(typology.json 실측, 2026-09-16)"
     },
     "axis3_value": {
       "file": "typology",
@@ -255,6 +272,14 @@
       "null_meaning": "in_daegu=False 격자만 null(pay_weight와 동일 패턴)",
       "caution": "대리지표이며 실제 결제액이 아니다. 발행액 3,000억이 전액 결제된다는 가정 위에 있다(미사용 잔액·환불 미고려) — 절대 금액을 주장하지 않는다.",
       "source": "docs/ALLOCATION.md §0.3, §1, §6.1; CLAUDE.md 배분 확정 사항"
+    },
+    "budget_c_krw": {
+      "file": "allocation",
+      "meaning": "정책 C(우선순위 차등)의 격자별 배정액 = pay_amount_krw × rate_c",
+      "unit": "원 (KRW)",
+      "null_meaning": "in_daegu=False 격자만 null(실측). in_daegu=True&non-target 격자는 rate_c=0 이라 0.0(null 아님)",
+      "caution": "pay_amount_krw 와 마찬가지로 실제 배정 집행액이 아니라 대리지표 기반 시나리오 값이다. analysis_target 합계는 예산 상한 90억(8,999,580,753원, 미집행 419,247원)과 실측 일치한다 — 절대 금액을 주장하지 않는다.",
+      "source": "docs/ALLOCATION.md §2.5, §6.1; CLAUDE.md 배분 확정 사항"
     }
   }
 }

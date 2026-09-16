@@ -52,7 +52,7 @@ test('build_map: builtin 레이어는 web/src/layers.js 에 실제 등록된 id 
   assert.throws(() => buildMap({ title: 't', layer: { type: 'builtin', id: 'no_such_layer' } }))
 })
 
-test('build_table: group_by 집계표를 만든다 (격자 1행 = 1표는 계약상 불가 — build_table.js 상단 주석 참고)', () => {
+test('build_table: group_by/measures 가 있으면 그룹 집계표를 만든다 (격자별 표는 ListGridsQuery 경로 — list_grids_and_build_table.test.js 참고)', () => {
   const { artifact } = buildTable({
     title: '유형별 캐시백',
     download_name: 'x.csv',
