@@ -410,6 +410,8 @@ type AxisSpec = {
 - **`population` 필터를 먼저 적용하고 센다.** `null` 의 의미가 필드마다 다르다(§8.3): `rate_c`·`pay_*` 는 대구 밖만 null, `tier`·`axis*_class` 는 유형 확정 대상 외 전부 null. 필터를 빼면 고정 수치(§8.2)와 어긋난다.
 - **`build_table` 의 행 전체는 artifact 로만 간다.** 모델에는 `{artifact_id, n_rows}` 요약만 돌려준다. 그래서 833행이어도 모델 컨텍스트에 부담이 없고, 상위 N 개로 자르지 않는다(CSV 내보내기가 전체 행이어야 한다). 화면은 100행만 미리보기.
 - 후보 목록 표는 fixture(`web/src/ai/fixtures/execute.representative.json`)와 같은 결과여야 한다: 대상 `analysis_target` 833행 전체 · 열 `grid_cd, adm_dong, type_label, tier, rate_c, axis2_value, axis2_undefined_reason` · 정렬 `rate_c desc → tier desc → axis2_value asc(값 없음 뒤) → grid_cd asc` · `null` 유지. 생성 코드는 `web/scripts/build-ai-fixtures.mjs` 의 `candidateRows()`.
+- **정렬 키의 `axis2_value` 는 표에 실리는 값(소수 4자리 반올림)을 쓴다 — 원값이 아니다.** 표시값과 정렬 순서가 어긋나면 안 되고(같은 `0.0167` 두 행의 순서를 사용자가 설명할 수 없다), Axis 2 는 분모가 1~2일 때 발산하는 대리지표라 소수 5자리 차이를 우선순위로 주장할 근거가 없다. 반올림 후 동점은 마지막 키 `grid_cd asc` 가 깬다 — 이 키는 그러라고 있는 것이고, 원값으로 정렬하면 사실상 한 번도 쓰이지 않는다. 실측상 이 규칙이 실제로 갈리는 곳은 833행 중 한 쌍(`마마02a64a` 0.016666… · `라마98b64b` 0.016736…)뿐이다.
+- 구현은 특례를 두지 말고 **행을 만들 때(projection) 실수 열을 소수 4자리로 반올림**하고 그 행 값으로 정렬한다. 그러면 화면·CSV·정렬이 언제나 같은 값을 본다. 정수 열(원·격자 수)은 반올림해도 그대로다. 4자리에서 0이 되어버리는 축이 있으면 그 축은 표 열로 쓰지 말고 지도·분위수로 보여준다.
 
 ---
 
