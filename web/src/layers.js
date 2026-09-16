@@ -94,7 +94,7 @@ export function buildLayers(meta, options = {}) {
         { key: '0', label: '0%p', color: RATE_PALETTE['0'] },
         { key: '0.03', label: '+3%p', color: RATE_PALETTE['0.03'] },
         { key: '0.05', label: '+5%p', color: RATE_PALETTE['0.05'] },
-        { key: null, label: '미적용 (대구 밖·비대상)', color: NULL_COLOR },
+        { key: null, label: '미적용 (대구 밖)', color: NULL_COLOR },
       ],
     },
   ]
