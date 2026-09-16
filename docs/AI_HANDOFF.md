@@ -440,11 +440,13 @@ type AxisSpec = {
 
 | 필드 | 파일 | 의미 | 단위 | `null`의 의미 | 주의 |
 |---|---|---|---|---|---|
+| `grid_cd` | 공통 | SGIS 500m 격자코드(8자) — 세 파일의 조인 키 | – | 없음 | 세 파일 모두 같은 8,692행 프레임, 키 집합 동일(실측) |
 | `in_daegu` | typology | 격자 중심점이 대구 안 | bool | – | |
 | `analysis_target` | typology | `in_daegu && store_cnt >= 10` | bool | – | |
 | `adm_dong` | typology | 행정동 이름 | – | – | **시군구 필드는 웹 데이터에 없다** |
 | `axis1_value` | typology | 수요 구조 `emp_2024/pop_2024` | 비율 | 계산 불가 | tier 계산에 쓰지 않음 |
-| `axis2_value` | typology | 개·폐업 흐름 `(permit_open_3y − permit_closed_3y)/store_cnt_food` | 비율 | 미관측(사유: `axis2_undefined_reason`) | 0으로 채우지 않음 |
+| `axis2_value` | typology | 개·폐업 흐름 `(permit_open_3y − permit_closed_3y)/store_cnt_food` | 비율 | 미관측(사유: `axis2_undefined_reason`) | 0으로 채우지 않음. ⚠️ **분모 `store_cnt_food` 는 마스터 테이블에만 있고 웹 데이터 3개 파일에는 없다** — 도구로 조회·재계산할 수 없으니 "분모 크기를 함께 보여준다" 같은 지침을 쓰지 말 것. 분모 감각이 필요하면 `permit_open_cnt`(일반음식점 영업중 수)가 가장 가깝지만 출처가 달라 같은 수가 아니다 |
+| `axis2_undefined_reason` | typology | Axis 2 가 `null` 인 사유 | – | Axis 2 에 값이 있으면 null | 값은 `최근3년 개폐업 0건` · `음식 점포 0` 두 가지뿐(실측). §7 `ListGridsQuery` 의 후보 표 열 |
 | `axis3_value` | typology | 경쟁 압력 `store_cnt/(pop_2024+emp_2024)` | 비율 | 계산 불가 | 분모는 pop+emp (되돌리지 말 것) |
 | `axis4_value` | typology | 고정비 부담: 격자 내 공시지가 필지 중앙값 | 원/㎡ | 필지 없음 | 2026-01-01 기준 |
 | `axis{1,3,4}_class` | typology | 중앙값 기준 `高`/`低` | – | **축 값이 없어서가 아니라 8유형 분류가 안 된 격자**(비대상 포함, 7,864격자). 유형 미확정 5격자는 `axis4_value`가 있어도 class 는 null | 값이 있는지 보려면 `*_value` 를 본다 |
@@ -460,6 +462,7 @@ type AxisSpec = {
 | `tier` | allocation | 압박 등급 0/1/2 (Axis 3 高 + Axis 4 高 개수) | – | 유형 확정 분석 대상 828격자 외 전부 null(7,864격자 = 대구 밖 2,718 + 대구 안 비대상 5,141 + 유형 미확정 target 5) | Axis 1 미사용 |
 | `rate_c` | allocation | 정책 C 추가 캐시백 | 0 / 0.03 / 0.05 | **대구 밖 2,718격자만 null.** 대구 안 비대상 5,141격자는 null 이 아니라 값 `0.0` | **이 세 값 외 금지.** `rate_c == 0` 을 셀 때 반드시 `analysis_target` 필터를 건다 |
 | `pay_weight`, `pay_amount_krw` | allocation | 결제 규모 **대리지표**(가맹 가능 점포 수 기반) | 비율 / 원 | `rate_c` 와 동일 — 대구 밖 2,718격자만 null | 실제 결제액 아님. 절대 금액 주장 금지 |
+| `budget_c_krw` | allocation | 정책 C 의 격자별 배정액 | 원 | `rate_c` 와 동일 | 유형별 예산 비중(유형 8 = 42.24%)이 이 값의 합에서 나온다 (§8.2) |
 
 ### 8.4 `web/ai/knowledge/limitations.json` — 반드시 들어갈 항목
 
