@@ -1,16 +1,16 @@
 import {
   Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
-import { RATE_PALETTE, TYPE_PALETTE } from '../../palette.js'
+import { CLASS_PALETTE, RATE_PALETTE, TYPE_PALETTE } from '../../palette.js'
 
 // 의미가 정해진 구간은 지도와 같은 색을 쓴다. 그 외 계열은 유형 팔레트를 돌려 쓴다.
 const KNOWN_COLORS = {
   '+5%p': RATE_PALETTE['0.05'],
   '+3%p': RATE_PALETTE['0.03'],
-  '0%p': '#c7cfca',
-  '압박 2요인': '#d73027',
-  '압박 1요인': '#fdae61',
-  '압박 없음': '#c7cfca',
+  '0%p': RATE_PALETTE['0'],
+  '압박 2요인': CLASS_PALETTE['高'],
+  '압박 1요인': RATE_PALETTE['0.03'],
+  '압박 없음': CLASS_PALETTE['低'],
 }
 const colorOf = (key, index) => KNOWN_COLORS[key] ?? TYPE_PALETTE[index % TYPE_PALETTE.length]
 const PRIMARY = '#33704a'

@@ -3,9 +3,7 @@ import MapView from '../MapView.jsx'
 import Legend from '../Legend.jsx'
 import DetailPanel from '../DetailPanel.jsx'
 import { loadMetrics } from '../../data.js'
-import { NULL_COLOR } from '../../palette.js'
-
-const AXIS_PALETTE = ['#e3efe0', '#a8d29c', '#5ea653', '#2f6b3a', '#173f22']
+import { NULL_COLOR, orderedColors } from '../../palette.js'
 
 function binLabel(bins, index, format) {
   const f = (v) => (format === 'percent' ? `${Math.round(v * 1000) / 10}%` : v.toLocaleString('ko-KR', { maximumFractionDigits: 4 }))
@@ -17,6 +15,8 @@ function binLabel(bins, index, format) {
 // artifact.layer.type === 'axis' — 서버가 계산한 grid_cd → 값, 구간 경계(bins)로 색칠한다.
 function buildAxisLayer(artifact) {
   const { values, bins, format } = artifact.layer
+  // 구간 색은 캐시백 레이어와 같은 순서형 램프를 쓴다 (palette.js 색 규칙).
+  const colors = orderedColors(bins.length + 1)
   const classOf = (value) => {
     if (value == null) return null
     const index = bins.findIndex((edge) => value < edge)
@@ -29,14 +29,14 @@ function buildAxisLayer(artifact) {
     threshold: null,
     colorOf: (t) => {
       const index = classOf(values[t.grid_cd])
-      return index == null ? NULL_COLOR : AXIS_PALETTE[Math.min(index, AXIS_PALETTE.length - 1)]
+      return index == null ? NULL_COLOR : colors[index]
     },
     tallyKey: (t) => String(classOf(values[t.grid_cd])),
     swatches: [
       ...Array.from({ length: bins.length + 1 }, (_, index) => ({
         key: index,
         label: binLabel(bins, index, format),
-        color: AXIS_PALETTE[Math.min(index, AXIS_PALETTE.length - 1)],
+        color: colors[index],
       })),
       { key: null, label: '값 없음 (0 아님)', color: NULL_COLOR },
     ],
