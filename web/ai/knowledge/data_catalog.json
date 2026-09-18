@@ -62,7 +62,7 @@
       "meaning": "수요 구조 = emp_2024 / pop_2024",
       "unit": "비율",
       "null_meaning": "pop_2024 가 NaN 이거나 0이면 계산 불가 → null. analysis_target 833 중 5격자",
-      "caution": "우선순위 tier 계산에 쓰지 않는다 — 수요 구조는 압박의 크기가 아니라 상권의 성격이다(ALLOCATION.md §2.1). pop_2024 ≤ 50인 격자(56개, 6.7%)에서 SGIS 마스킹 하한 영향으로 값이 노이즈에 지배된다(왜도 7.70, max 233.2).",
+      "caution": "압박 등급(tier) 계산에 쓰지 않는다 — 수요 구조는 압박의 크기가 아니라 상권의 성격이다(ALLOCATION.md §2.1). pop_2024 ≤ 50인 격자(56개, 6.7%)에서 SGIS 마스킹 하한 영향으로 값이 노이즈에 지배된다(왜도 7.70, max 233.2).",
       "source": "docs/TYPOLOGY.md §2.2, §3, §3.1, §11-1"
     },
     "axis2_value": {
@@ -103,7 +103,7 @@
     },
     "axis1_class": {
       "file": "typology",
-      "label": "수요 구조 등급",
+      "label": "수요 구조 구분",
       "meaning": "axis1_value 를 임계값(0.3613437132933198) 기준으로 나눈 高/低",
       "unit": "– (범주: \"高\" | \"低\")",
       "null_meaning": "analysis_target=False, 또는 8유형 분류 실패 5격자(세 축 중 하나라도 결측이면 세 class 컬럼이 함께 null — axis1_class 자신의 axis1_value가 있어도 다른 축이 결측이면 null이 된다)",
@@ -116,7 +116,7 @@
       "meaning": "axis3_value 를 임계값(0.03292912133588752) 기준으로 나눈 高/低",
       "unit": "– (범주: \"高\" | \"低\")",
       "null_meaning": "analysis_target=False, 또는 8유형 분류 실패 5격자(위 axis1_class 항목의 전부-아니면-전무 규칙과 동일)",
-      "caution": "tier(우선순위 등급) 계산의 두 요인 중 하나. 자연 단절점이 없는 단봉 분포라 임계값이 세 후보(중앙값/Otsu원값/Otsu log)에서 ±10% 안에 모여 있다 — 다르게 말하면 '어느 기준을 써도 비슷한 분할'이다. 안정성은 중간(±10%에서 11.23% 변경). ⚠️ 임계값 0.03292912133588752 는 axis3_value 자체의 유효 격자(829개)의 중앙값이 아니라 '세 축 모두 유효한 828격자'(axis1_class 항목 참고)의 중앙값이다 — 실측: axis3_value만 유효하고 axis1_value가 결측인 격자가 1개(마마06b61a) 있어 829≠828. 829개 전체로 다시 중앙값을 구하면 0.032981530343007916로 다른 값이 나온다(2026-09-16 세션에서 이 차이로 테스트가 한 번 실패했다 — web/ai/tests/compute_axis.test.js 참고). AI가 compute_axis 로 만든 새 축을 이 828-교집합 임계값과 비교하지 않는다.",
+      "caution": "tier(압박 등급) 계산의 두 요인 중 하나. 자연 단절점이 없는 단봉 분포라 임계값이 세 후보(중앙값/Otsu원값/Otsu log)에서 ±10% 안에 모여 있다 — 다르게 말하면 '어느 기준을 써도 비슷한 분할'이다. 안정성은 중간(±10%에서 11.23% 변경). ⚠️ 임계값 0.03292912133588752 는 axis3_value 자체의 유효 격자(829개)의 중앙값이 아니라 '세 축 모두 유효한 828격자'(axis1_class 항목 참고)의 중앙값이다 — 실측: axis3_value만 유효하고 axis1_value가 결측인 격자가 1개(마마06b61a) 있어 829≠828. 829개 전체로 다시 중앙값을 구하면 0.032981530343007916로 다른 값이 나온다(2026-09-16 세션에서 이 차이로 테스트가 한 번 실패했다 — web/ai/tests/compute_axis.test.js 참고). AI가 compute_axis 로 만든 새 축을 이 828-교집합 임계값과 비교하지 않는다.",
       "source": "docs/TYPOLOGY.md §6, §6.1, §6.4, §6.5; docs/ALLOCATION.md §2.1, §2.2"
     },
     "axis4_class": {
@@ -148,7 +148,7 @@
     },
     "pop_2018": {
       "file": "metrics",
-      "label": "2018년 인구",
+      "label": "2018년 거주인구",
       "meaning": "2018년 총인구 (SGIS to_in_001)",
       "unit": "명",
       "null_meaning": "2018년·해당 격자에 long 포맷 CSV 행이 없음(통계 미제공). 0이 아니다",
@@ -157,7 +157,7 @@
     },
     "pop_2019": {
       "file": "metrics",
-      "label": "2019년 인구",
+      "label": "2019년 거주인구",
       "meaning": "2019년 총인구 (SGIS to_in_001)",
       "unit": "명",
       "null_meaning": "해당 격자에 2019년 행 없음",
@@ -166,7 +166,7 @@
     },
     "pop_2020": {
       "file": "metrics",
-      "label": "2020년 인구",
+      "label": "2020년 거주인구",
       "meaning": "2020년 총인구 (SGIS to_in_001)",
       "unit": "명",
       "null_meaning": "해당 격자에 2020년 행 없음",
@@ -175,7 +175,7 @@
     },
     "pop_2021": {
       "file": "metrics",
-      "label": "2021년 인구",
+      "label": "2021년 거주인구",
       "meaning": "2021년 총인구 (SGIS to_in_001)",
       "unit": "명",
       "null_meaning": "해당 격자에 2021년 행 없음",
@@ -184,7 +184,7 @@
     },
     "pop_2022": {
       "file": "metrics",
-      "label": "2022년 인구",
+      "label": "2022년 거주인구",
       "meaning": "2022년 총인구 (SGIS to_in_001)",
       "unit": "명",
       "null_meaning": "해당 격자에 2022년 행 없음",
@@ -193,7 +193,7 @@
     },
     "pop_2023": {
       "file": "metrics",
-      "label": "2023년 인구",
+      "label": "2023년 거주인구",
       "meaning": "2023년 총인구 (SGIS to_in_001)",
       "unit": "명",
       "null_meaning": "해당 격자에 2023년 행 없음",
@@ -202,7 +202,7 @@
     },
     "pop_2024": {
       "file": "metrics",
-      "label": "2024년 인구",
+      "label": "2024년 거주인구",
       "meaning": "2024년 총인구 (SGIS to_in_001)",
       "unit": "명",
       "null_meaning": "해당 격자에 2024년 행 없음",
@@ -364,7 +364,7 @@
     },
     "permit_closed_cnt": {
       "file": "metrics",
-      "label": "폐업 음식점 수(전체기간)",
+      "label": "폐업 음식점 수(전체 기간)",
       "meaning": "일반음식점 폐업 업소 수 (영업상태명='폐업', 전체 기간 누적)",
       "unit": "개",
       "null_meaning": "없음",
@@ -373,7 +373,7 @@
     },
     "permit_open_1y": {
       "file": "metrics",
-      "label": "최근 1년 개업 수",
+      "label": "최근 1년 음식점 개업 수",
       "meaning": "기준일(2026-09-07) 직전 1년간 인허가된 건수 (이후 폐업 여부 무관)",
       "unit": "개",
       "null_meaning": "없음",
@@ -382,7 +382,7 @@
     },
     "permit_closed_1y": {
       "file": "metrics",
-      "label": "최근 1년 폐업 수",
+      "label": "최근 1년 음식점 폐업 수",
       "meaning": "기준일 직전 1년간 폐업한 건수",
       "unit": "개",
       "null_meaning": "없음",
@@ -391,7 +391,7 @@
     },
     "permit_open_3y": {
       "file": "metrics",
-      "label": "최근 3년 개업 수",
+      "label": "최근 3년 음식점 개업 수",
       "meaning": "기준일 직전 3년간 인허가된 건수",
       "unit": "개",
       "null_meaning": "없음",
@@ -400,7 +400,7 @@
     },
     "permit_closed_3y": {
       "file": "metrics",
-      "label": "최근 3년 폐업 수",
+      "label": "최근 3년 음식점 폐업 수",
       "meaning": "기준일 직전 3년간 폐업한 건수",
       "unit": "개",
       "null_meaning": "없음",
@@ -409,7 +409,7 @@
     },
     "permit_age_median": {
       "file": "metrics",
-      "label": "업력 중앙값",
+      "label": "음식점 업력 중앙값",
       "meaning": "영업중 일반음식점 업소의 업력 (기준일−인허가일자)/365.25 의 중앙값",
       "unit": "년",
       "null_meaning": "영업중 업소가 0인 격자(0년이 아니라 '정의되지 않음' — 실측 결측률 0.8600, 7,475격자)",
@@ -418,7 +418,7 @@
     },
     "permit_age_p25": {
       "file": "metrics",
-      "label": "업력 25분위",
+      "label": "음식점 업력 하위 25%",
       "meaning": "영업중 일반음식점 업소 업력의 25분위",
       "unit": "년",
       "null_meaning": "영업중 업소가 0인 격자",
@@ -427,7 +427,7 @@
     },
     "permit_age_p75": {
       "file": "metrics",
-      "label": "업력 75분위",
+      "label": "음식점 업력 상위 25%",
       "meaning": "영업중 일반음식점 업소 업력의 75분위",
       "unit": "년",
       "null_meaning": "영업중 업소가 0인 격자",
@@ -436,7 +436,7 @@
     },
     "tier": {
       "file": "allocation",
-      "label": "우선순위 등급",
+      "label": "압박 등급",
       "meaning": "압박 등급 = [axis3_class=='高'] + [axis4_class=='高'] ∈ {0, 1, 2}",
       "unit": "– (정수 0/1/2)",
       "null_meaning": "in_daegu=False(2,718) + in_daegu=True&analysis_target=False(5,141) + analysis_target=True인데 유형 미확정 5격자 = 실측 7,864격자에서 null. rate_c와 달리 non-target-in-daegu 격자에도 0을 주지 않고 null이다.",
@@ -463,7 +463,7 @@
     },
     "pay_amount_krw": {
       "file": "allocation",
-      "label": "추정 결제액",
+      "label": "결제 규모 시나리오값(점포 수 기반)",
       "meaning": "pay_share_daegu(결제 비중) × 발행액 3,000억 — 정책 시나리오상의 추정 결제액",
       "unit": "원 (KRW)",
       "null_meaning": "in_daegu=False 격자만 null(pay_weight와 동일 패턴)",
@@ -472,7 +472,7 @@
     },
     "budget_c_krw": {
       "file": "allocation",
-      "label": "캐시백 배정액",
+      "label": "캐시백 배정액(시나리오)",
       "meaning": "정책 C(우선순위 차등)의 격자별 배정액 = pay_amount_krw × rate_c",
       "unit": "원 (KRW)",
       "null_meaning": "in_daegu=False 격자만 null(실측). in_daegu=True&non-target 격자는 rate_c=0 이라 0.0(null 아님)",

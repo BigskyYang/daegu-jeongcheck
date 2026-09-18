@@ -57,8 +57,8 @@ export function buildGeneratedTree(meta, savedAssets = [], onRemove) {
       children: [
         axis('Axis 1 수요 구조', def.axis1, `유형 구분 · 기준 ${num(thr.axis1, 3)}`),
         axis('Axis 2 개·폐업 흐름', def.axis2, `유형 내 정렬 · 미관측 ${num(counts.axis2_missing_analysis_target)}격자`),
-        axis('Axis 3 경쟁 압력', def.axis3, `유형 구분·우선순위 등급 · 기준 ${num(thr.axis3, 4)}`),
-        axis('Axis 4 고정비 부담', def.axis4, `유형 구분·우선순위 등급 · 기준 ${num(thr.axis4)}원/㎡`),
+        axis('Axis 3 경쟁 압력', def.axis3, `유형 구분·압박 등급 · 기준 ${num(thr.axis3, 4)}`),
+        axis('Axis 4 고정비 부담', def.axis4, `유형 구분·압박 등급 · 기준 ${num(thr.axis4)}원/㎡`),
       ],
     },
     {
@@ -75,7 +75,7 @@ export function buildGeneratedTree(meta, savedAssets = [], onRemove) {
           note: `${typeCount || '확인 필요'}유형 · 분석 대상 ${num(counts.analysis_target)}격자 중 분류 완료`,
         },
         {
-          type: 'file', name: '우선순위 등급', format: '표', meta: '3등급',
+          type: 'file', name: '압박 등급', format: '표', meta: '3등급',
           note: `2등급 유형 ${tierTypes(2)} · 1등급 유형 ${tierTypes(1)} · 0등급 유형 ${tierTypes(0)}`,
         },
         {

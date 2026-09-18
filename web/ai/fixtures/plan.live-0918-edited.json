@@ -219,7 +219,7 @@
       "status": "existing",
       "role": "typology",
       "formula_display": "emp_2024 / pop_2024",
-      "null_rule": "거주인구가 결측이거나 0이면 값 없음. 우선순위 등급 계산에는 쓰지 않음"
+      "null_rule": "거주인구가 결측이거나 0이면 값 없음. 압박 등급 계산에는 쓰지 않음"
     },
     {
       "id": "axis2",

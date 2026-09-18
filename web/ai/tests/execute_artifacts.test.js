@@ -150,7 +150,7 @@ test('compute_axis: execute 실행 중(ctx.emit 있음)이면 plan.axes/new_asse
   // 에 생성 규칙 자체의 테스트가 있다. 여기서는 "field 이름 그대로가 아니라 한글 라벨로 바뀌어
   // 나온다"는 것만 확인한다.
   assert.match(artifact.formula_display, /2024년 종사자 수/)
-  assert.match(artifact.formula_display, /2024년 인구/)
+  assert.match(artifact.formula_display, /2024년 거주인구/)
   assert.ok(!artifact.formula_display.includes('emp_2024'), '필드명 원문이 아니라 한글 라벨이어야 한다')
   assert.equal(artifact.save.asset_id, 'aux_worker_share')
   assert.equal(artifact.format, 'percent') // op:"ratio" → percent

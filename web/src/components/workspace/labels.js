@@ -10,7 +10,7 @@ export const FIT_LABEL = {
 export const LEVEL_LABEL = { info: '참고', caution: '주의', high: '경고' }
 
 export const ROLE_LABEL = {
-  priority_tier: '우선순위 등급',
+  priority_tier: '압박 등급',
   within_type_sort: '유형 안 정렬',
   typology: '유형 구분',
   descriptive: '설명용',

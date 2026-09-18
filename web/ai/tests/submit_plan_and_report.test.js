@@ -40,7 +40,7 @@ test('submit_plan: 최소 유효 계획은 통과한다', () => {
   // 안 써도(모델 입력 스키마에서 빠졌으므로) 하드코딩된 한글 식으로 채워진다.
   const result = submitPlan({ plan: MINIMAL_VALID_PLAN })
   assert.equal(result.ok, true)
-  assert.equal(result.plan.axes[0].formula_display, '수요 구조 = 2024년 종사자 수 ÷ 2024년 인구')
+  assert.equal(result.plan.axes[0].formula_display, '수요 구조 = 2024년 종사자 수 ÷ 2024년 거주인구')
 })
 
 test('submit_plan: fit 이 suitable 이 아니면 data_request 없이는 거부한다 (§5.1)', () => {

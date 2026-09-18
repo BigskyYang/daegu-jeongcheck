@@ -15,12 +15,12 @@ const catalog = loadCatalog()
 
 test('§7[E] generateAxisFormula: ratio 는 "분자 ÷ 분모" 형태로 라벨을 쓴다', () => {
   const f = generateAxisFormula({ op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024'] } }, catalog)
-  assert.equal(f, '2024년 종사자 수 ÷ 2024년 인구')
+  assert.equal(f, '2024년 종사자 수 ÷ 2024년 거주인구')
 })
 
 test('§7[E] generateAxisFormula: 필드가 여러 개면 괄호로 묶어 더한다', () => {
   const f = generateAxisFormula({ op: 'ratio', a: { fields: ['store_cnt'] }, b: { fields: ['pop_2024', 'emp_2024'] } }, catalog)
-  assert.equal(f, '점포 수 ÷ (2024년 인구 + 2024년 종사자 수)')
+  assert.equal(f, '점포 수 ÷ (2024년 거주인구 + 2024년 종사자 수)')
 })
 
 test('§7[E] generateAxisFormula: growth_rate 는 "(a − b) ÷ b (증가율)" 형태', () => {
@@ -30,12 +30,12 @@ test('§7[E] generateAxisFormula: growth_rate 는 "(a − b) ÷ b (증가율)" �
 
 test('§7[E] generateAxisFormula: difference 는 "a − b" 형태', () => {
   const f = generateAxisFormula({ op: 'difference', a: { fields: ['permit_open_3y'] }, b: { fields: ['permit_closed_3y'] } }, catalog)
-  assert.equal(f, '최근 3년 개업 수 − 최근 3년 폐업 수')
+  assert.equal(f, '최근 3년 음식점 개업 수 − 최근 3년 음식점 폐업 수')
 })
 
 test('§7[E] generateAxisFormula: 카탈로그에 없는 필드는 라벨 대신 필드명 원문을 그대로 쓴다(계산 자체를 막지 않음)', () => {
   const f = generateAxisFormula({ op: 'ratio', a: { fields: ['store_cnt_food'] }, b: { fields: ['pop_2024'] } }, catalog)
-  assert.equal(f, 'store_cnt_food ÷ 2024년 인구')
+  assert.equal(f, 'store_cnt_food ÷ 2024년 거주인구')
 })
 
 test('§7[E] resolveFormulaDisplay: status="existing" 이면 EXISTING_AXIS_FORMULAS 의 고정 문자열을 그대로 쓴다', () => {

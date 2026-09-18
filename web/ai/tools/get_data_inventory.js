@@ -19,7 +19,7 @@ function generatedDatasets(meta) {
       kind: 'axis',
       name: '수요 구조 (Axis 1)',
       formula: def.axis1 ?? '확인 필요',
-      description: '유형화 1단계 분류축. tier(우선순위) 계산에는 쓰지 않음',
+      description: '유형화 1단계 분류축. 압박 등급(tier) 계산에는 쓰지 않음',
     },
     {
       id: 'axis2',
@@ -33,14 +33,14 @@ function generatedDatasets(meta) {
       kind: 'axis',
       name: '경쟁 압력 (Axis 3)',
       formula: def.axis3 ?? '확인 필요',
-      description: '유형화 1단계 분류축 + 우선순위 tier 요인',
+      description: '유형화 1단계 분류축 + 압박 등급(tier) 요인',
     },
     {
       id: 'axis4',
       kind: 'axis',
       name: '고정비 부담 (Axis 4)',
       formula: def.axis4 ?? '확인 필요',
-      description: '유형화 1단계 분류축 + 우선순위 tier 요인',
+      description: '유형화 1단계 분류축 + 압박 등급(tier) 요인',
     },
     {
       id: 'typology',
