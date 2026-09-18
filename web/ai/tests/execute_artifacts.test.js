@@ -131,24 +131,27 @@ test('compute_axis: plan 미리보기(ctx.emit 없음)는 artifact 를 만들지
 })
 
 test('compute_axis: execute 실행 중(ctx.emit 있음)이면 plan.axes/new_assets 에서 정의를 가져와 kind:axis artifact 를 낸다', () => {
+  const spec = { id: 'aux_worker_share', name: '근무 인구 비중', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024', 'emp_2024'] }, population: 'analysis_target' }
   const plan = {
     axes: [{
       id: 'aux_worker_share', name: '근무 인구 비중', status: 'new', role: 'descriptive',
-      formula_display: 'emp_2024/(pop_2024+emp_2024)', null_rule: '입력 결측 또는 분모 0 이면 null',
+      spec, null_rule: '입력 결측 또는 분모 0 이면 null',
     }],
     new_assets: [{ id: 'aux_worker_share', kind: 'axis', name: '근무 인구 비중', description: '설명' }],
   }
   const ctx = makeCtx({ plan })
-  const outcome = executeTool(
-    'compute_axis',
-    { id: 'aux_worker_share', name: '근무 인구 비중', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024', 'emp_2024'] }, population: 'analysis_target' },
-    ctx, {}, 'toolu_axis1',
-  )
+  const outcome = executeTool('compute_axis', spec, ctx, {}, 'toolu_axis1')
   assert.ok(outcome.state === 'done' || outcome.state === 'warn')
   const artifact = ctx.artifacts[0]
   assert.equal(artifact.kind, 'axis')
   assert.equal(artifact.id, 'aux_worker_share') // AxisSpec.id 를 그대로 쓴다 — plan.axes/new_assets 와 자연히 일치
-  assert.equal(artifact.formula_display, 'emp_2024/(pop_2024+emp_2024)') // plan 에서 그대로 가져옴, 재포맷 안 함
+  // §7 [E](2026-09-19): formula_display 는 이제 plan 에서 그대로 가져오지 않고 axis_formula.js 가
+  // spec 에서 한글로 생성한다(모델이 쓴 값은 서버가 덮어쓴다) — web/ai/tests/axis_formula.test.js
+  // 에 생성 규칙 자체의 테스트가 있다. 여기서는 "field 이름 그대로가 아니라 한글 라벨로 바뀌어
+  // 나온다"는 것만 확인한다.
+  assert.match(artifact.formula_display, /2024년 종사자 수/)
+  assert.match(artifact.formula_display, /2024년 인구/)
+  assert.ok(!artifact.formula_display.includes('emp_2024'), '필드명 원문이 아니라 한글 라벨이어야 한다')
   assert.equal(artifact.save.asset_id, 'aux_worker_share')
   assert.equal(artifact.format, 'percent') // op:"ratio" → percent
 })

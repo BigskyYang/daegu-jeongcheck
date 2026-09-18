@@ -34,7 +34,13 @@ const MINIMAL_VALID_PLAN = {
 }
 
 test('submit_plan: 최소 유효 계획은 통과한다', () => {
-  assert.deepEqual(submitPlan({ plan: MINIMAL_VALID_PLAN }), { ok: true })
+  // §7 [E](2026-09-19): submitPlan() 은 이제 항상 { ok, plan } 을 돌려준다(성공 시) — plan 은
+  // formula_display 가 서버 생성값으로 덮어써진 복제본이다(axis_formula.test.js 에 생성 규칙
+  // 자체의 테스트가 있다). MINIMAL_VALID_PLAN 의 axis1(existing)은 입력에 formula_display 를
+  // 안 써도(모델 입력 스키마에서 빠졌으므로) 하드코딩된 한글 식으로 채워진다.
+  const result = submitPlan({ plan: MINIMAL_VALID_PLAN })
+  assert.equal(result.ok, true)
+  assert.equal(result.plan.axes[0].formula_display, '수요 구조 = 2024년 종사자 수 ÷ 2024년 인구')
 })
 
 test('submit_plan: fit 이 suitable 이 아니면 data_request 없이는 거부한다 (§5.1)', () => {
@@ -105,7 +111,10 @@ test('submit_plan: axes[].spec.op 이 ratio/difference/growth_rate 가 아니면
   }
   const { ok, errors } = submitPlan({ plan: bad })
   assert.equal(ok, false)
-  assert.ok(errors.some((e) => e.includes('spec')))
+  // §7 [E](2026-09-19): formula_display 주입이 ajv 구조 검증보다 먼저 실행되므로, op 자체가
+  // 잘못된 경우 이제 "op" 를 언급하는 주입 단계 메시지가 먼저 나온다(예전엔 ajv 의
+  // ".spec.op enum 위반" 메시지가 "spec"을 언급했다 — 둘 다 같은 근본 문제를 가리킨다).
+  assert.ok(errors.some((e) => e.includes('op')))
 })
 
 test('submit_plan: axes[].spec.a.fields 가 빈 배열이면 거부한다 (가중합 방지의 구조적 근거)', () => {
@@ -173,7 +182,8 @@ test('submit_plan: 깊은 중첩까지 전부 올바르면 통과한다 (구조 
     out_of_scope: [{ request: '효과 예측', reason: '산출 범위 밖' }],
     execution_steps: [{ id: 'e1', label: '새 축 계산' }],
   }
-  assert.deepEqual(submitPlan({ plan: good }), { ok: true })
+  const result = submitPlan({ plan: good })
+  assert.equal(result.ok, true)
 })
 
 test('submit_report: 정상 facts/markdown 은 경고 없이 통과한다', () => {
@@ -294,14 +304,25 @@ function compareSchemaTrees(inline, def, planSchemaRoot, path, mismatches) {
   }
 }
 
-test('submit_plan input_schema(definitions.js) 는 plan.schema.json 과 required/null 허용 범위가 일치한다', () => {
+// §7 [E](2026-09-19): formula_display 는 의도적으로 모델 입력 스키마(definitions.js 의
+// AXIS_PLAN_SCHEMA)에서 뺐다 — 서버가 axis_formula.js 로 항상 덮어쓰므로 모델이 값을 만들
+// 필요가 없다(출력 토큰 절약, AXIS_PLAN_SCHEMA 상단 주석 참고). plan.schema.json(FE 가 받는
+// 최종 Plan 의 모양, §5)은 여전히 이 필드를 required 로 둔다 — 서버 주입이 ajv 검증보다 먼저
+// 실행되어 항상 채워져 있기 때문이다. 이 한 줄만 "의도된 차이"로 허용하고, 그 밖의 어떤
+// required/nullable 불일치든(이 필드를 포함해서 다른 이유로 또 어긋나도) 여전히 잡는다.
+const EXPECTED_SCHEMA_MISMATCHES = new Set([
+  'plan.axes[].formula_display: plan.schema.json 은 required 인데 definitions.js 는 아님',
+])
+
+test('submit_plan input_schema(definitions.js) 는 plan.schema.json 과 required/null 허용 범위가 일치한다(§7[E] formula_display 예외 제외)', () => {
   const schemaPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'schema', 'plan.schema.json')
   const planSchemaRoot = JSON.parse(readFileSync(schemaPath, 'utf-8'))
   const inlinePlanSchema = TOOL_DEFINITIONS.submit_plan.input_schema.properties.plan
 
   const mismatches = []
   compareSchemaTrees(inlinePlanSchema, planSchemaRoot, planSchemaRoot, 'plan', mismatches)
-  assert.deepEqual(mismatches, [])
+  const unexpected = mismatches.filter((m) => !EXPECTED_SCHEMA_MISMATCHES.has(m))
+  assert.deepEqual(unexpected, [])
 })
 
 // 위 비교 테스트가 plan.schema.json 자체가 잘못 바뀌는 경우까지는 못 잡는다(둘 다 같이 틀리면
@@ -382,7 +403,7 @@ test('submit_plan: data_needs[] 에 스키마에 없는 warnings_note 필드가 
 
   const { warnings_note, ...withoutExtraField } = withExtraField.data_needs[0]
   const accepted = submitPlan({ plan: { ...withExtraField, data_needs: [withoutExtraField] } })
-  assert.deepEqual(accepted, { ok: true })
+  assert.equal(accepted.ok, true)
 })
 
 // §7 A-1(2026-09-18 후속): additionalProperties 거부 시 rawErrors 에 거부된 필드의 경로·이름·값이

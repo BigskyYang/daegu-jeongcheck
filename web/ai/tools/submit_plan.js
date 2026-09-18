@@ -19,6 +19,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import Ajv from 'ajv'
+import { loadCatalog } from './get_field_catalog.js'
+import { resolveFormulaDisplay } from './axis_formula.js'
 
 const SCHEMA_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'schema', 'plan.schema.json')
 
@@ -144,6 +146,35 @@ function stripAdditionalProperties(plan, errors, validate) {
   return { cleaned, stripped }
 }
 
+// §7 [E](2026-09-19): formula_display 는 모델이 뭘 쓰든 서버가 덮어쓴다 — 검증(ajv·의미 검사)
+// 보다 먼저, plan 의 복제본에서 axes[] 전부를 axis_formula.js 의 resolveFormulaDisplay 로
+// 다시 계산해 채운다. plan.schema.json 은 formula_display 를 여전히 required 로 둔다(FE 가
+// 받는 최종 Plan 모양은 안 바뀐다) — 모델 쪽 입력 스키마(definitions.js 의 AXIS_PLAN_SCHEMA)
+// 에서만 이 필드를 뺐다(§7 [E], 모델이 안 써도 되게). 이 주입은 submit_plan 도구 호출뿐
+// 아니라 execute 의 plan 재검증(allowStrip:false 경로)에도 똑같이 적용된다 — "계획서와
+// 결과물이 같은 함수를 쓴다"를 모델이 준 원본 plan 을 그대로 믿지 않고 항상 재계산해서
+// 구조적으로 보장한다.
+//
+// axis.status="new" 인데 spec 이 없거나, status="existing" 인데 axis1~4 가 아닌 id 면 formula
+// 자체를 계산할 수 없다 — 이때는 예외를 던지지 않고(파일 상단 "실패해도 예외를 던지지 않는다"
+// 원칙) 구조 오류로 보고해 재제출시킨다. checkSemantics 의 "new_axis_spec_required" 와 사유가
+// 겹칠 수 있는데(새 축에 spec 없음), 이 주입이 검증보다 먼저 실행되므로 보통 여기서 먼저 잡힌다
+// — 메시지 문구를 맞춰 뒀다.
+function injectFormulaDisplay(plan) {
+  if (!Array.isArray(plan?.axes)) return { ok: true, plan } // axes 자체가 배열이 아니면 ajv 가 잡게 둔다
+  const catalog = loadCatalog()
+  const cloned = structuredClone(plan)
+  for (const axis of cloned.axes) {
+    if (!axis || typeof axis !== 'object') continue // 항목 타입 오류는 ajv 가 잡게 둔다
+    try {
+      axis.formula_display = resolveFormulaDisplay(axis, catalog)
+    } catch (err) {
+      return { ok: false, message: err.message }
+    }
+  }
+  return { ok: true, plan: cloned }
+}
+
 const FIT_VALUES = new Set(['suitable', 'partial', 'substitute', 'unavailable'])
 
 // 스키마(구조)로 걸러지지 않는, 필드 간 관계로만 판단되는 조건만 여기서 손으로 본다.
@@ -196,8 +227,15 @@ function formatSemanticErrors(errors) {
 // (AI_HANDOFF.md §5 예외 문단 "이 예외는 submit_plan(모델 출력)에만 적용된다").
 export function submitPlan(input, opts = {}) {
   const { allowStrip = false } = opts
-  const plan = input?.plan
-  if (!plan) return { ok: false, errors: ['plan 이 없음'], rawErrors: [], source: 'missing' }
+  const rawPlan = input?.plan
+  if (!rawPlan) return { ok: false, errors: ['plan 이 없음'], rawErrors: [], source: 'missing' }
+
+  const injected = injectFormulaDisplay(rawPlan)
+  if (!injected.ok) {
+    const err = { instancePath: '/axes', schemaPath: 'server:formula_display_injection', message: injected.message, params: {} }
+    return { ok: false, errors: [injected.message], rawErrors: [err], source: 'structure' }
+  }
+  const plan = injected.plan
 
   const validate = getValidator()
   if (!validate(plan)) {
@@ -223,5 +261,5 @@ export function submitPlan(input, opts = {}) {
   if (semanticErrors.length) {
     return { ok: false, errors: formatSemanticErrors(semanticErrors), rawErrors: semanticErrors, source: 'semantic' }
   }
-  return { ok: true }
+  return { ok: true, plan }
 }

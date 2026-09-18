@@ -45,16 +45,13 @@ test('§7[D] ratio: data_catalog 에 없는 필드가 섞이면 판정하지 않
 })
 
 test('§7[D] definitions.js compute_axis: format 을 판정 못 하면 artifact 에서 format 필드가 아예 빠지고(추정 금지) state:warn', () => {
+  const spec = { id: 'aux_ambiguous', name: '애매한 축', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['store_cnt', 'pop_2024'] }, population: 'analysis_target' }
   const plan = {
-    axes: [{ id: 'aux_ambiguous', name: '애매한 축', status: 'new', role: 'descriptive', formula_display: 'x', null_rule: 'r' }],
+    axes: [{ id: 'aux_ambiguous', name: '애매한 축', status: 'new', role: 'descriptive', spec, null_rule: 'r' }],
     new_assets: [{ id: 'aux_ambiguous', kind: 'axis', name: '애매한 축', description: '설명' }],
   }
   const ctx = { artifacts: [], axisValues: new Map(), emit: (e) => {}, plan }
-  const outcome = executeTool(
-    'compute_axis',
-    { id: 'aux_ambiguous', name: '애매한 축', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['store_cnt', 'pop_2024'] }, population: 'analysis_target' },
-    ctx, {}, 'toolu_ambiguous',
-  )
+  const outcome = executeTool('compute_axis', spec, ctx, {}, 'toolu_ambiguous')
   const artifact = ctx.artifacts.find((a) => a.kind === 'axis')
   assert.equal('format' in artifact, false, 'format 필드 자체가 없어야 한다(undefined 로 채우는 게 아니라 키가 없어야 함)')
   assert.equal(outcome.state, 'warn')

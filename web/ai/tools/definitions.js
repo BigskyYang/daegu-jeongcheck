@@ -34,6 +34,7 @@ import { getDataLimitations } from './get_data_limitations.js'
 import { aggregateGrids } from './aggregate_grids.js'
 import { computeAxis } from './compute_axis.js'
 import { determineAxisFormat } from './axis_format.js'
+import { resolveFormulaDisplay } from './axis_formula.js'
 import { buildChart } from './build_chart.js'
 import { buildMap } from './build_map.js'
 import { buildTable } from './build_table.js'
@@ -234,13 +235,18 @@ const AXIS_PLAN_SCHEMA = {
   // spec 은 required 에 없다 — plan.schema.json §5 의 `spec?: AxisSpec`(status="existing" 이면
   // 생략, "new" 면 필수— 이 조건부는 submit_plan.js 의 의미 검증이 강제한다. 여기 구조 스키마는
   // "있어도 되고 없어도 된다"만 말한다).
-  required: ['id', 'name', 'status', 'role', 'formula_display', 'null_rule'],
+  // ⚠️ formula_display 는 여기(모델 입력 스키마)에는 일부러 없다(§7 [E], 2026-09-19) — 서버가
+  // submit_plan.js 의 injectFormulaDisplay() 에서 항상 덮어쓰므로 모델이 값을 만들 필요가
+  // 없다(출력 토큰 절약). 모델이 그래도 이 필드를 써 보내면 additionalProperties 위반이 되는데,
+  // 다른 위반이 안 섞였으면 §7 A-1 의 자동 스트립 경로로 조용히 지워진다 — 거부되지 않는다.
+  // plan.schema.json(최종 검증용, FE 가 받는 모양)은 여전히 formula_display 를 required 로
+  // 둔다 — 서버 주입이 먼저 실행되고 나서 그 스키마로 검증하기 때문에 항상 채워져 있다.
+  required: ['id', 'name', 'status', 'role', 'null_rule'],
   properties: {
     id: { type: 'string' },
     name: { type: 'string' },
     status: { enum: ['existing', 'new'] },
     role: { enum: ['priority_tier', 'within_type_sort', 'typology', 'descriptive'] },
-    formula_display: { type: 'string' },
     spec: AXIS_SPEC_SCHEMA,
     null_rule: { type: 'string' },
   },
@@ -659,22 +665,29 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
       // plan 단계 미리보기(§10.4 "plan 에서는 compute_axis 미리보기만 허용, artifact 는 안 만듦")
       // 는 ctx.emit 이 없다 — execute 실행 중일 때만 kind:"axis" artifact 를 조립해 낸다(§6
       // "compute_axis로 만든 축은 반드시 kind:axis artifact로 한 번 보내 정의·분포·결측을
-      // 확인할 수 있게 한다"). formula_display·null_rule·save 는 AxisSpec 에 없는 필드라 — 같은
-      // id 로 이미 승인된 plan.axes[]/plan.new_assets[] 에서 찾아 채운다(ctx.plan, execute 라우트가
-      // 채워 넣는다).
+      // 확인할 수 있게 한다"). null_rule·save 는 AxisSpec 에 없는 필드라 — 같은 id 로 이미
+      // 승인된 plan.axes[]/plan.new_assets[] 에서 찾아 채운다(ctx.plan, execute 라우트가 채워
+      // 넣는다).
       if (ctx.emit) {
         const axisPlan = ctx.plan?.axes?.find((a) => a.id === input.id)
         const newAsset = ctx.plan?.new_assets?.find((a) => a.id === input.id)
         if (!newAsset) {
           throw new Error(`compute_axis: plan.new_assets 에 id="${input.id}" 가 없어 save 정보를 채울 수 없음(§6 axis artifact 의 save 는 필수)`)
         }
+        // §7 [E]: formula_display 는 plan.axes[] 에 이미 있는 값을 그대로 믿지 않고 여기서도
+        // axis_formula.js 의 같은 함수로 다시 계산한다 — submit_plan.js 의 injectFormulaDisplay
+        // 가 plan 제출 시점에 이미 채워 두지만, "계획서와 결과물이 같은 함수를 쓴다"를 ctx.plan
+        // 이 어떤 경로로 여기 왔는지와 무관하게 구조적으로 보장하기 위해서다. axisPlan 이 없으면
+        // (이론상 새 축이면 plan.axes 에도 있어야 하지만 방어적으로) input(AxisSpec) 자체를
+        // status:"new" 축으로 취급해 계산한다.
+        const formulaDisplay = resolveFormulaDisplay(axisPlan ?? { id: input.id, status: 'new', spec: input }, loadCatalog())
         const artifact = {
           schema_version: 'artifact.v1',
           id: input.id,
           kind: 'axis',
           title: axisPlan?.name ?? input.name,
           spec: input,
-          formula_display: axisPlan?.formula_display ?? input.name,
+          formula_display: formulaDisplay,
           null_rule: axisPlan?.null_rule ?? '입력 결측 또는 분모 0 이면 null',
           format,
           // §6 axis artifact 의 stats 는 {n, n_null, null_reasons, quantiles} 뿐이다 —

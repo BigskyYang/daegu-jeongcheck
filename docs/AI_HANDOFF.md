@@ -250,7 +250,11 @@ type AxisPlan = {
   name: string;                            // "경쟁 압력"
   status: "existing" | "new";
   role: "priority_tier" | "within_type_sort" | "typology" | "descriptive";
-  formula_display: string;                 // "store_cnt / (pop_2024 + emp_2024)"
+  formula_display: string;                 // 한글 식. 예: "경쟁 압력 = 점포 수 ÷ (2024년 인구 + 2024년 종사자 수)".
+                                            // §7 [E](2026-09-19)부터 모델이 안 써도 된다(모델 입력
+                                            // 스키마에서 뺐다) — 서버가 항상 생성해 덮어쓴다
+                                            // (web/ai/tools/axis_formula.js). 기존 축(axis1~4)은
+                                            // 고정 문자열, 새 축은 spec 에서 필드 라벨 기반 생성.
   spec?: AxisSpec;                         // status=new 일 때 필수 (§7 compute_axis 입력과 동일)
   null_rule: string;                       // "분모가 0이거나 입력 중 하나라도 null 이면 null"
 };
@@ -334,9 +338,13 @@ type Artifact =
       save?: SaveInfo }                    // 파생 데이터로 저장 가능할 때
   | { schema_version: "artifact.v1"; id: string; kind: "axis"; title: string;   // compute_axis 로 만든 새 축
       spec: AxisSpec;
-      formula_display: string;
+      formula_display: string;             // 서버가 생성(§5 AxisPlan.formula_display 주석 참고)
       null_rule: string;
-      format?: "percent" | "number";       // 비율·변화율은 percent
+      format?: "percent" | "number";       // §7 [D](2026-09-19): growth_rate=항상 percent,
+                                            // difference=항상 number, ratio=분자·분모 필드의
+                                            // data_catalog.json unit 이 같으면 percent·다르면
+                                            // number. 단위 정보가 없으면 이 필드 자체가 없다
+                                            // (web/ai/tools/axis_format.js).
       stats: { n: number; n_null: number; null_reasons: Record<string, number>;
                quantiles: { p10: number|null; p25: number|null; p50: number|null; p75: number|null; p90: number|null } };
       values: Record<string, number | null>;   // grid_cd → 값 (서버 계산)

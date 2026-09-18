@@ -1200,10 +1200,88 @@ ratio 단위 일치/불일치(Axis 1·Axis 3 패턴 그대로 재현), 그룹 �
 
 `npm run test:ai` **137개** 통과(기존 130 + 신규 7). 라이브 호출 없음.
 
+### ㉘ [E] formula_display 서버 생성 (FE 합의, 2026-09-19, 라이브 호출 없음)
+
+**필드 → 한글 이름 사전 위치**: `web/ai/knowledge/data_catalog.json` 의 `fields.<필드명>.label`
+(51개 필드 전부에 붙였다, `file`·`meaning` 사이에 넣었다). **애매해서 못 붙인 필드는 없었다** —
+51개 전부 기존 `meaning` 문구가 이미 충분히 구체적이어서, 그 문구를 그대로 좁힌 이름을 붙일 수
+있었다(예: `pay_weight` → "가맹 가능 점포 수", 필드의 `meaning` 괄호 안 정의를 그대로 씀).
+`store_cnt`(라벨 "점포 수")와 `pay_weight`(라벨엔 없지만 unit이 "개 (점포 수)")처럼 뜻은
+겹쳐도 unit 문자열이 갈리는 쌍이 있다는 건 §7[D] 항목에 이미 적었다.
+
+**생성 규칙**(`web/ai/tools/axis_formula.js`):
+- `EXISTING_AXIS_FORMULAS = {axis1, axis2, axis3, axis4}` — 서버에 고정 문자열로 둔다.
+  `meta.axis_definitions`(필드명 식, 예: `"store_cnt / (pop_2024 + emp_2024)"`)를 그대로 쓰지
+  않는다 — 지시대로 한글 문장으로 새로 썼다.
+- `generateAxisFormula(spec, catalog)` — 새 축(`status:"new"`)은 `AxisSpec` 의 `op`·`a.fields`·
+  `b.fields` 에서 생성한다: `ratio` → `"분자 ÷ 분모"`, `difference` → `"분자 − 분모"`,
+  `growth_rate` → `"(분자 − 분모) ÷ 분모 (증가율)"`(compute_axis.js 의 실제 계산 정의와 표현을
+  맞췄다 — growth_rate 는 `(a−b)/b`). 필드가 여러 개면 `(라벨1 + 라벨2)` 로 묶는다. 카탈로그에
+  없는 필드명이 오면(모델이 존재하지 않는 필드를 썼을 가능성) 라벨 대신 필드명 원문을 그대로
+  쓴다 — 표시 문구만의 문제라 계산 자체는 막지 않는다.
+- `resolveFormulaDisplay(axisPlanEntry, catalog)` — `status` 로 위 둘 중 하나를 고른다. `new` 인데
+  `spec` 이 없거나 `existing` 인데 id 가 axis1~4 가 아니면 예외를 던진다(구조적으로 있을 수 없는
+  입력 — 서버 콘솔로 안 새고 `submit_plan.js` 가 잡아 검증 오류로 재제출시킨다).
+
+**어디서 덮어쓰는지**: `submit_plan.js` 에 `injectFormulaDisplay(plan)` 를 추가했다 — **ajv 구조
+검증보다 먼저** plan 의 복제본에서 `axes[]` 전부를 `resolveFormulaDisplay` 로 다시 계산해
+채운다. **submit_plan 도구 호출뿐 아니라 execute 의 plan 재검증(`routes/execute.js` 의
+`submitPlan({plan})`)에도 똑같이 적용된다** — execute 는 이제 FE 가 보낸 원본 `plan` 이 아니라
+이 재검증이 돌려준(재계산된) `plan` 을 `ctx.plan`·모델에게 보내는 user 메시지·`ctx.artifacts`
+조립에 전부 쓴다. `compute_axis` case(`definitions.js`)도 `ctx.plan.axes[]` 에 있는 값을 그냥
+믿지 않고 **같은 `resolveFormulaDisplay` 를 다시 부른다** — plan 조립과 artifact 조립이 문자
+그대로 같은 함수를 거치므로 "계획서와 결과물이 다른 문구"가 구조적으로 불가능하다(아래 테스트가
+이 둘이 실제로 같은 문자열인지 직접 대조한다).
+
+**모델 입력 스키마에서 뺐다**(지시한 "계약상 가능하면"): `definitions.js` 의 `AXIS_PLAN_SCHEMA`
+에서 `formula_display` 를 `required`·`properties` 양쪽에서 제거했다 — 모델이 이 필드를 안 써도
+된다(출력 토큰 절약). `plan.schema.json`(FE 가 받는 최종 Plan 모양, §5)은 그대로 required 로
+남긴다 — 서버 주입이 그 검증보다 먼저 실행되므로 FE 쪽 계약은 안 바뀐다. 두 스키마를 항목별로
+자동 대조하는 기존 테스트(`submit_plan_and_report.test.js`)에 이 한 줄만 "의도된 차이"로 허용하는
+목록을 추가했다 — 그 밖의 어떤 불일치든 여전히 잡는다. 모델이 그래도 `formula_display` 를 써서
+보내면 `additionalProperties` 위반이 되는데, 다른 위반이 안 섞였으면 §7 A-1 의 자동 스트립
+경로로 조용히 지워진다(거부되지 않는다) — 두 이번 세션 작업이 우연히 잘 맞물린다.
+
+**생성 예시 3개**:
+| 축 | 종류 | 결과 |
+|---|---|---|
+| axis1(기존) | 고정 문자열 | `수요 구조 = 2024년 종사자 수 ÷ 2024년 인구` |
+| `aux_biz_growth`(신규, 지난 녹화) — `op:growth_rate, a:[biz_2024], b:[biz_2020]` | 생성 | `(2024년 사업체 수 − 2020년 사업체 수) ÷ 2020년 사업체 수 (증가율)` |
+| `aux_emp_growth`(신규, 지난 녹화) — `op:growth_rate, a:[emp_2024], b:[emp_2020]` | 생성 | `(2024년 종사자 수 − 2020년 종사자 수) ÷ 2020년 종사자 수 (증가율)` |
+
+**`saved_assets` 재사용 판정 확인**: 요청대로 코드를 찾아봤다 — **이 판정을 하는 서버 코드
+자체가 없다.** 재사용 여부는 전부 모델 판단이고(§9 "정의가 요청과 같을 때만 재사용"), 서버는
+`definition.spec` 이든 `formula_display` 든 아무것도 비교하지 않는다. 그러니 "`formula_display`
+문자열이 아니라 `definition.spec` 을 비교하는지"에 대한 답은 "**둘 다 비교 안 함**"이다.
+**부수적으로 발견한 것** (지시 범위 밖이라 고치지 않고 보고만 한다): `get_data_inventory.js`
+의 `scope:"generated"` 결과가 `savedAssets` 항목을 `{id, kind, name, description,
+source:"saved_by_user"}` 로만 내보내고 **`definition` 필드 자체를 빼고 있다**(§9 의 `saved_assets`
+계약은 `{id, kind, name, description, definition}` 이다, `docs/AI_HANDOFF.md` §4.1). 즉 모델이
+"정의가 같은지" 판단하려 해도 지금은 **비교할 대상 자체를 볼 방법이 없다** — 이름·설명만 보고
+판단해야 하는 상태다. [E] 지시 범위(formula_display)는 아니라 고치지 않았다 — FE 확인 필요
+(`definition` 을 그대로 노출할지, 토큰을 아끼려면 요약만 줄지는 판단이 필요해 보인다).
+
+**테스트**(`web/ai/tests/axis_formula.test.js`, 신규 11개): `generateAxisFormula` 의 ratio·
+difference·growth_rate·다중 필드 묶음·카탈로그에 없는 필드 폴백, `resolveFormulaDisplay` 의
+existing/new 분기와 예외 케이스(알 수 없는 기존 축 id, new인데 spec 없음), `submit_plan.js` 가
+모델이 쓴 값을 실제로 덮어쓰는지(existing·new 각 1), **plan 의 formula_display 와 execute
+artifact 의 formula_display 가 문자 그대로 같은 값인지**(같은 함수 사용의 직접 증거). 기존
+테스트 중 `formula_display` 를 모델이 준 값 그대로 신뢰하던 기대값들(예:
+`emp_2024/(pop_2024+emp_2024)`)은 새 동작(서버 생성 한글 문자열)에 맞게 갱신했고,
+`submitPlan()` 의 반환 형태가 성공 시 항상 `{ok:true, plan}` 이 되도록 바뀐 것에 맞춰
+`{ok:true}` 와의 strict deepEqual 단언들도 갱신했다.
+
+`npm run test:ai` **148개** 통과(기존 137 + 신규 11). 라이브 호출 없음.
+
 ## 8. FE에 아직 답을 못 받은 것
 
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를
   코드로 강제할지 — 현재는 systemPrompt 판단 영역에 두었고 검증은 넣지 않음
+- (2026-09-19, §7㉘ [E] 확인 중 발견) `get_data_inventory(scope:"generated")` 가 `saved_assets`
+  를 `{id, kind, name, description, source}` 로만 돌려주고 §4.1 계약에 있는 `definition` 필드를
+  빼고 있다 — 모델이 "정의가 같을 때만 재사용"(§9)을 판단하려 해도 비교할 정의 자체를 볼 수
+  없는 상태다. `definition` 을 그대로 노출할지, 토큰을 아끼려면 요약만 줄지 FE 판단 필요
+  (이번 지시 범위 밖이라 고치지 않고 보고만 함).
 
 ## 9. 팀 공유 문서에서 고쳐야 할 것 (FE 지적, 내 오류)
 

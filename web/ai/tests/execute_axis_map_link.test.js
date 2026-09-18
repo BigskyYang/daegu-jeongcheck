@@ -22,21 +22,23 @@ function makeCtx(overrides = {}) {
   return { artifacts: [], axisValues: new Map(), emit: (e) => events.push(e), events, ...overrides }
 }
 
+const WORKER_SHARE_SPEC = { id: 'aux_worker_share', name: '근무 인구 비중', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024', 'emp_2024'] }, population: 'analysis_target' }
+
+// §7 [E](2026-09-19): formula_display 는 이제 서버가 spec 에서 생성한다(axis_formula.js) —
+// plan 픽스처가 formula_display 를 직접 안 써도 되고, status:"new" 축은 spec 이 있어야 한다
+// (checkSemantics 가 원래도 요구하던 조건 — 이 픽스처들이 그동안 formula_display 를 그냥
+// 신뢰하는 경로만 타서 spec 없이도 통과했었다).
 const PLAN_WITH_AXIS = {
   axes: [{
     id: 'aux_worker_share', name: '근무 인구 비중', status: 'new', role: 'descriptive',
-    formula_display: 'emp_2024/(pop_2024+emp_2024)', null_rule: '입력 결측 또는 분모 0 이면 null',
+    spec: WORKER_SHARE_SPEC, null_rule: '입력 결측 또는 분모 0 이면 null',
   }],
   new_assets: [{ id: 'aux_worker_share', kind: 'axis', name: '근무 인구 비중', description: '설명' }],
 }
 
 test('§7[C] compute_axis → build_map(type:axis): map artifact 의 layer.format 이 axis artifact 의 format 과 같다', () => {
   const ctx = makeCtx({ plan: PLAN_WITH_AXIS })
-  executeTool(
-    'compute_axis',
-    { id: 'aux_worker_share', name: '근무 인구 비중', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024', 'emp_2024'] }, population: 'analysis_target' },
-    ctx, {}, 'toolu_axis1',
-  )
+  executeTool('compute_axis', WORKER_SHARE_SPEC, ctx, {}, 'toolu_axis1')
   const axisArtifact = ctx.artifacts.find((a) => a.kind === 'axis')
   assert.equal(axisArtifact.format, 'percent') // op:"ratio" → percent(현재 규칙)
 
@@ -48,12 +50,13 @@ test('§7[C] compute_axis → build_map(type:axis): map artifact 의 layer.forma
 })
 
 test('§7[C] compute_axis(op:"difference"): axis·map 양쪽 다 format:"number" 로 일치한다', () => {
+  const diffSpec = { id: 'aux_diff', name: '차이 축', op: 'difference', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }
   const plan = {
-    axes: [{ id: 'aux_diff', name: '차이 축', status: 'new', role: 'descriptive', formula_display: 'a-b', null_rule: 'r' }],
+    axes: [{ id: 'aux_diff', name: '차이 축', status: 'new', role: 'descriptive', spec: diffSpec, null_rule: 'r' }],
     new_assets: [{ id: 'aux_diff', kind: 'axis', name: '차이 축', description: '설명' }],
   }
   const ctx = makeCtx({ plan })
-  executeTool('compute_axis', { id: 'aux_diff', name: '차이 축', op: 'difference', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }, ctx, {}, 'toolu_axis2')
+  executeTool('compute_axis', diffSpec, ctx, {}, 'toolu_axis2')
   executeTool('build_map', { title: 't', layer: { type: 'axis', axis_id: 'aux_diff' } }, ctx, {}, 'toolu_map2')
   const axisArtifact = ctx.artifacts.find((a) => a.kind === 'axis')
   const mapArtifact = ctx.artifacts.find((a) => a.kind === 'map')
@@ -63,11 +66,7 @@ test('§7[C] compute_axis(op:"difference"): axis·map 양쪽 다 format:"number"
 
 test('§7[C] compute_axis: percent 축의 values 는 ×100 되지 않은 원값 비율 그대로다(ratio 정의상 자연스러운 범위 확인)', () => {
   const ctx = makeCtx({ plan: PLAN_WITH_AXIS })
-  executeTool(
-    'compute_axis',
-    { id: 'aux_worker_share', name: '근무 인구 비중', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024', 'emp_2024'] }, population: 'analysis_target' },
-    ctx, {}, 'toolu_axis1',
-  )
+  executeTool('compute_axis', WORKER_SHARE_SPEC, ctx, {}, 'toolu_axis1')
   const axisArtifact = ctx.artifacts.find((a) => a.kind === 'axis')
   const vals = Object.values(axisArtifact.values).filter((v) => v != null)
   // emp/(pop+emp) 는 정의상 [0,1] 구간이다 — ×100 됐다면 최대값이 100 근처까지 갔을 것이다.

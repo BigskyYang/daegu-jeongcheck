@@ -75,19 +75,24 @@ export async function handleExecute(req, res, env, { createClient } = {}) {
     return
   }
 
-  const { plan, decisions = {}, record = false } = body ?? {}
+  const { plan: rawPlan, decisions = {}, record = false } = body ?? {}
   const runId = makeRunId()
   const { emit, end, recorded } = createSseEmitter(res, { runId, record })
   const { controller, isClientDisconnected } = wireAbortOnDisconnect(res)
 
   // §4.1 "서버는 무상태로 둔다. execute 는 FE가 보낸 plan을 다시 스키마 검증한 뒤 실행한다" —
   // submit_plan.js 를 재사용한다. FE 가 승인한 plan 이 변조·구버전이어도 서버가 또 한 번 막는다.
-  const { ok: planOk, errors: planErrors } = submitPlan({ plan })
+  // §7 [E](2026-09-19): 이 재검증은 formula_display 도 다시 계산해서 덮어쓴다(submitPlan.js 의
+  // injectFormulaDisplay) — 그 뒤로는 원본 rawPlan 이 아니라 이 결과(plan)를 쓴다. FE 가 plan
+  // 이벤트를 그대로 되돌려 보냈다면 값이 같겠지만, 혹시 다르더라도 실행에 쓰이는 formula_display
+  // 는 항상 서버가 방금 다시 계산한 값이다 — "계획서와 결과물이 같은 함수를 쓴다"를 FE 왕복에
+  // 기대지 않고 서버 쪽에서 구조적으로 보장한다.
+  const { ok: planOk, errors: planErrors, plan } = submitPlan({ plan: rawPlan })
   if (!planOk) {
-    emit({ type: 'run_started', phase: 'execute', query: plan?.query ?? '' })
+    emit({ type: 'run_started', phase: 'execute', query: rawPlan?.query ?? '' })
     emit({ type: 'error', code: 'validation', message: `전달된 계획이 유효하지 않습니다: ${(planErrors ?? []).join('; ')}`, retryable: false })
     if (record) {
-      saveRecording({ phase: 'execute', query: plan?.query ?? '', request: { plan, decisions }, events: recorded })
+      saveRecording({ phase: 'execute', query: rawPlan?.query ?? '', request: { plan: rawPlan, decisions }, events: recorded })
     }
     end()
     return
@@ -101,7 +106,7 @@ export async function handleExecute(req, res, env, { createClient } = {}) {
   if (plan.in_scope === false) {
     emit({ type: 'run_started', phase: 'execute', query: plan.query ?? '' })
     emit({ type: 'error', code: 'validation', message: '범위 밖(in_scope:false)으로 판정된 계획은 실행할 수 없습니다.', retryable: false })
-    if (record) saveRecording({ phase: 'execute', query: plan.query ?? '', request: { plan, decisions }, events: recorded })
+    if (record) saveRecording({ phase: 'execute', query: plan.query ?? '', request: { plan: rawPlan, decisions }, events: recorded })
     end()
     return
   }
@@ -110,7 +115,7 @@ export async function handleExecute(req, res, env, { createClient } = {}) {
   if (!decisionsOk) {
     emit({ type: 'run_started', phase: 'execute', query: plan.query })
     emit({ type: 'error', code: 'validation', message: `decisions 가 유효하지 않습니다: ${decisionErrors.join('; ')}`, retryable: false })
-    if (record) saveRecording({ phase: 'execute', query: plan.query, request: { plan, decisions }, events: recorded })
+    if (record) saveRecording({ phase: 'execute', query: plan.query, request: { plan: rawPlan, decisions }, events: recorded })
     end()
     return
   }
@@ -121,7 +126,7 @@ export async function handleExecute(req, res, env, { createClient } = {}) {
   const blockingNeed = findBlockingNeed(plan, resolvedDecisions)
   if (blockingNeed) {
     emit({ type: 'error', code: 'validation', message: blockedMessage(blockingNeed), retryable: false })
-    if (record) saveRecording({ phase: 'execute', query: plan.query, request: { plan, decisions }, events: recorded })
+    if (record) saveRecording({ phase: 'execute', query: plan.query, request: { plan: rawPlan, decisions }, events: recorded })
     end()
     return
   }
@@ -156,7 +161,7 @@ export async function handleExecute(req, res, env, { createClient } = {}) {
   const messages = [{ role: 'user', content: userContent }]
 
   const doSaveRecording = () =>
-    saveRecording({ phase: 'execute', query: plan.query, request: { plan, decisions }, events: recorded, extraFieldSightings: ctx.extraFieldSightings })
+    saveRecording({ phase: 'execute', query: plan.query, request: { plan: rawPlan, decisions }, events: recorded, extraFieldSightings: ctx.extraFieldSightings })
 
   let outcome
   try {

@@ -22,6 +22,7 @@
   "fields": {
     "grid_cd": {
       "file": "공통 (typology·metrics·allocation 세 파일의 조인 키)",
+      "label": "격자 코드",
       "meaning": "500m 격자코드 (8자, 예: 라마85a56a) — typology/metrics/allocation 세 파일이 이 값으로 조인된다",
       "unit": "– (문자열)",
       "null_meaning": "없음. 8,692격자 전부 고유값",
@@ -30,6 +31,7 @@
     },
     "in_daegu": {
       "file": "typology",
+      "label": "대구 내부 여부",
       "meaning": "격자 중심점이 대구광역시 행정경계 내부인지 (bnd_sido SIDO_CD='22' in-polygon)",
       "unit": "bool",
       "null_meaning": "없음. 전 8,692격자에 값 존재",
@@ -38,6 +40,7 @@
     },
     "analysis_target": {
       "file": "typology",
+      "label": "분석 대상 여부",
       "meaning": "in_daegu && store_cnt >= 10 (833격자)",
       "unit": "bool",
       "null_meaning": "없음",
@@ -46,6 +49,7 @@
     },
     "adm_dong": {
       "file": "typology",
+      "label": "행정동명",
       "meaning": "격자 중심점을 행정동 경계(bnd_dong_00_2025_2Q.shp)에 공간조인한 행정동명",
       "unit": "– (문자열)",
       "null_meaning": "이론상 조인 실패. 실측 결측 0건(828/828 매칭)",
@@ -54,6 +58,7 @@
     },
     "axis1_value": {
       "file": "typology",
+      "label": "수요 구조",
       "meaning": "수요 구조 = emp_2024 / pop_2024",
       "unit": "비율",
       "null_meaning": "pop_2024 가 NaN 이거나 0이면 계산 불가 → null. analysis_target 833 중 5격자",
@@ -62,6 +67,7 @@
     },
     "axis2_value": {
       "file": "typology",
+      "label": "개·폐업 흐름",
       "meaning": "개·폐업 흐름 = (permit_open_3y − permit_closed_3y) / store_cnt_food (최근 3년 음식점포 대비 순증률)",
       "unit": "비율",
       "null_meaning": "최근 3년 개·폐업 합이 0 이거나 store_cnt_food=0 이면 null(\"동태 미관측\"). analysis_target 833 중 84격자(유형 확정 828 기준 82격자). 사유는 axis2_undefined_reason 에 문자열로 남음 — 실측 값은 정확히 '최근3년 개폐업 0건' 또는 '음식 점포 0' 둘뿐",
@@ -70,6 +76,7 @@
     },
     "axis2_undefined_reason": {
       "file": "typology",
+      "label": "개·폐업 흐름 미관측 사유",
       "meaning": "axis2_value 가 미관측(null)인 사유 — §7 ListGridsQuery 후보 표의 열",
       "unit": "– (문자열)",
       "null_meaning": "axis2_value 가 정의된 격자는 이 필드가 null (사유가 없다는 뜻 — 결측이 아니라 '해당 없음')",
@@ -78,6 +85,7 @@
     },
     "axis3_value": {
       "file": "typology",
+      "label": "경쟁 압력",
       "meaning": "경쟁 압력 = store_cnt / (pop_2024 + emp_2024) (주간 활동인구 1인당 점포 수)",
       "unit": "비율",
       "null_meaning": "pop_2024·emp_2024 중 하나라도 NaN이면 합도 NaN → null. 합이 0이어도 null. analysis_target 833 중 4격자",
@@ -86,6 +94,7 @@
     },
     "axis4_value": {
       "file": "typology",
+      "label": "고정비 부담",
       "meaning": "고정비 부담 — 격자 내 개별공시지가 필지의 중앙값 (2026-01-01 기준, A9=원/㎡)",
       "unit": "원/㎡",
       "null_meaning": "격자 내 가격 보유 필지가 0개면 null. analysis_target 833 중 0격자(전부 값 있음)",
@@ -94,6 +103,7 @@
     },
     "axis1_class": {
       "file": "typology",
+      "label": "수요 구조 등급",
       "meaning": "axis1_value 를 임계값(0.3613437132933198) 기준으로 나눈 高/低",
       "unit": "– (범주: \"高\" | \"低\")",
       "null_meaning": "analysis_target=False, 또는 8유형 분류 실패 5격자(세 축 중 하나라도 결측이면 세 class 컬럼이 함께 null — axis1_class 자신의 axis1_value가 있어도 다른 축이 결측이면 null이 된다)",
@@ -102,6 +112,7 @@
     },
     "axis3_class": {
       "file": "typology",
+      "label": "경쟁 압력 등급",
       "meaning": "axis3_value 를 임계값(0.03292912133588752) 기준으로 나눈 高/低",
       "unit": "– (범주: \"高\" | \"低\")",
       "null_meaning": "analysis_target=False, 또는 8유형 분류 실패 5격자(위 axis1_class 항목의 전부-아니면-전무 규칙과 동일)",
@@ -110,6 +121,7 @@
     },
     "axis4_class": {
       "file": "typology",
+      "label": "고정비 부담 등급",
       "meaning": "axis4_value 를 임계값(1,055,500원/㎡) 기준으로 나눈 高/低",
       "unit": "– (범주: \"高\" | \"低\")",
       "null_meaning": "analysis_target=False, 또는 8유형 분류 실패 5격자(위와 동일 규칙)",
@@ -118,6 +130,7 @@
     },
     "type_id": {
       "file": "typology",
+      "label": "상권 유형 번호",
       "meaning": "axis1·axis3·axis4 의 高/低 조합(2×2×2)으로 나눈 8유형의 번호 (1~8)",
       "unit": "– (정수 1~8)",
       "null_meaning": "analysis_target=False, 또는 세 축 중 하나라도 결측이라 분류 불가한 5격자",
@@ -126,35 +139,205 @@
     },
     "type_label": {
       "file": "typology",
+      "label": "상권 유형명",
       "meaning": "8유형의 한글 라벨 (예: \"도심 핵심 상권형\")",
       "unit": "– (문자열)",
       "null_meaning": "type_id 와 동일 (같은 5격자, 같은 비타깃 격자)",
       "caution": "라벨은 축 조합의 해석이다. 최빈 행정동으로 교차확인했으나(TYPOLOGY.md §8.2) 현장 검증은 하지 않았다 — 라벨을 사실 확정처럼 말하지 않는다.",
       "source": "docs/TYPOLOGY.md §8.1, §8.2, §11-10; web/public/data/meta.json types"
     },
-    "pop_2018": { "file": "metrics", "meaning": "2018년 총인구 (SGIS to_in_001)", "unit": "명", "null_meaning": "2018년·해당 격자에 long 포맷 CSV 행이 없음(통계 미제공). 0이 아니다", "caution": "값 0은 실제 0과 소규모(<5) 마스킹 확률대체가 섞여 구분 불가(C-15). ±7 iLBA 노이즈 포함 — 절대 카운트로 신뢰하지 말 것. 실측 결측률 0.5429(8,692행 기준, MASTER_TABLE.md §5.1과 일치 확인).", "source": "docs/MASTER_TABLE.md §1.1, §5.1; docs/DATA_INVENTORY.md C-15" },
-    "pop_2019": { "file": "metrics", "meaning": "2019년 총인구 (SGIS to_in_001)", "unit": "명", "null_meaning": "해당 격자에 2019년 행 없음", "caution": "pop_2018과 동일한 마스킹·노이즈 주의(C-15). 연도별 보유 격자 수가 매년 늘어난다(커버리지 확대, 격자 프레임 자체는 불변) — TYPOLOGY.md §4.2 참조.", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15" },
-    "pop_2020": { "file": "metrics", "meaning": "2020년 총인구 (SGIS to_in_001)", "unit": "명", "null_meaning": "해당 격자에 2020년 행 없음", "caution": "동일 주의(C-15).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15" },
-    "pop_2021": { "file": "metrics", "meaning": "2021년 총인구 (SGIS to_in_001)", "unit": "명", "null_meaning": "해당 격자에 2021년 행 없음", "caution": "동일 주의(C-15).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15" },
-    "pop_2022": { "file": "metrics", "meaning": "2022년 총인구 (SGIS to_in_001)", "unit": "명", "null_meaning": "해당 격자에 2022년 행 없음", "caution": "동일 주의(C-15).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15" },
-    "pop_2023": { "file": "metrics", "meaning": "2023년 총인구 (SGIS to_in_001)", "unit": "명", "null_meaning": "해당 격자에 2023년 행 없음", "caution": "동일 주의(C-15). 같은 이름의 '9023년_*' 오타 파일은 마스터에서 제외됐다(C-1) — 2023년 값은 정상 파일 기준.", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-1, C-15" },
-    "pop_2024": { "file": "metrics", "meaning": "2024년 총인구 (SGIS to_in_001)", "unit": "명", "null_meaning": "해당 격자에 2024년 행 없음", "caution": "axis1_value·axis3_value의 분모 성분. 동일 주의(C-15).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15; docs/TYPOLOGY.md §3" },
-    "biz_2018": { "file": "metrics", "meaning": "2018년 총사업체수 (SGIS to_fa_010)", "unit": "개", "null_meaning": "해당 격자에 2018년 행 없음", "caution": "값 0은 실제 0과 소규모(<3) 마스킹이 섞임, ±4 노이즈(C-15). 2019→2020 전이에 보유 격자 수가 계단식으로 급증(+13.4%, 원인 미판정, C-18) — 7개년 추세를 그대로 해석하면 안 됨.", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18" },
-    "biz_2019": { "file": "metrics", "meaning": "2019년 총사업체수 (SGIS to_fa_010)", "unit": "개", "null_meaning": "해당 격자에 2019년 행 없음", "caution": "동일 주의(C-15, C-18). 2019→2020 전이가 이 필드와 biz_2020 사이에서 일어난다.", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18" },
-    "biz_2020": { "file": "metrics", "meaning": "2020년 총사업체수 (SGIS to_fa_010)", "unit": "개", "null_meaning": "해당 격자에 2020년 행 없음", "caution": "2019→2020 계단식 증가의 도착점(C-18) — 보조 축 '사업체 증가율'을 만들 때 2019년 대신 2020년을 시작점으로 쓰는 이유.", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-18" },
-    "biz_2021": { "file": "metrics", "meaning": "2021년 총사업체수 (SGIS to_fa_010)", "unit": "개", "null_meaning": "해당 격자에 2021년 행 없음", "caution": "동일 주의(C-15, C-18).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18" },
-    "biz_2022": { "file": "metrics", "meaning": "2022년 총사업체수 (SGIS to_fa_010)", "unit": "개", "null_meaning": "해당 격자에 2022년 행 없음", "caution": "동일 주의(C-15, C-18).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18" },
-    "biz_2023": { "file": "metrics", "meaning": "2023년 총사업체수 (SGIS to_fa_010)", "unit": "개", "null_meaning": "해당 격자에 2023년 행 없음", "caution": "동일 주의(C-15, C-18). '9023년_*' 오타 파일 제외 후 값(C-1).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-1, C-15, C-18" },
-    "biz_2024": { "file": "metrics", "meaning": "2024년 총사업체수 (SGIS to_fa_010)", "unit": "개", "null_meaning": "해당 격자에 2024년 행 없음", "caution": "axis1_value의 분자 성분. biz_2024=0인 338격자 중 74격자(21.9%)에 실제 점포(1~3개)가 있다(MASTER_TABLE.md §3) — 사업체 대체물로 store_cnt를 쓰지 말 것.", "source": "docs/MASTER_TABLE.md §1.1, §3; docs/DATA_INVENTORY.md C-15, C-18; docs/TYPOLOGY.md §3" },
-    "emp_2018": { "file": "metrics", "meaning": "2018년 총종사자수 (SGIS to_em_020)", "unit": "명", "null_meaning": "해당 격자에 2018년 행 없음", "caution": "biz_*와 같은 격자 집합에서 결측(사업체·종사자는 동일 커버리지). 동일 마스킹·노이즈 주의(C-15, C-18).", "source": "docs/MASTER_TABLE.md §1.1, §4.3; docs/DATA_INVENTORY.md C-15, C-18" },
-    "emp_2019": { "file": "metrics", "meaning": "2019년 총종사자수 (SGIS to_em_020)", "unit": "명", "null_meaning": "해당 격자에 2019년 행 없음", "caution": "동일 주의(C-15, C-18).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18" },
-    "emp_2020": { "file": "metrics", "meaning": "2020년 총종사자수 (SGIS to_em_020)", "unit": "명", "null_meaning": "해당 격자에 2020년 행 없음", "caution": "동일 주의(C-15, C-18).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-18" },
-    "emp_2021": { "file": "metrics", "meaning": "2021년 총종사자수 (SGIS to_em_020)", "unit": "명", "null_meaning": "해당 격자에 2021년 행 없음", "caution": "동일 주의(C-15, C-18).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18" },
-    "emp_2022": { "file": "metrics", "meaning": "2022년 총종사자수 (SGIS to_em_020)", "unit": "명", "null_meaning": "해당 격자에 2022년 행 없음", "caution": "동일 주의(C-15, C-18).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18" },
-    "emp_2023": { "file": "metrics", "meaning": "2023년 총종사자수 (SGIS to_em_020)", "unit": "명", "null_meaning": "해당 격자에 2023년 행 없음", "caution": "동일 주의(C-15, C-18). '9023년_*' 오타 파일 제외 후 값(C-1).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-1, C-15, C-18" },
-    "emp_2024": { "file": "metrics", "meaning": "2024년 총종사자수 (SGIS to_em_020)", "unit": "명", "null_meaning": "해당 격자에 2024년 행 없음", "caution": "axis1_value의 분모 성분, axis3_value 분모의 절반. 동일 주의(C-15, C-18).", "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18; docs/TYPOLOGY.md §3" },
+    "pop_2018": {
+      "file": "metrics",
+      "label": "2018년 인구",
+      "meaning": "2018년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "2018년·해당 격자에 long 포맷 CSV 행이 없음(통계 미제공). 0이 아니다",
+      "caution": "값 0은 실제 0과 소규모(<5) 마스킹 확률대체가 섞여 구분 불가(C-15). ±7 iLBA 노이즈 포함 — 절대 카운트로 신뢰하지 말 것. 실측 결측률 0.5429(8,692행 기준, MASTER_TABLE.md §5.1과 일치 확인).",
+      "source": "docs/MASTER_TABLE.md §1.1, §5.1; docs/DATA_INVENTORY.md C-15"
+    },
+    "pop_2019": {
+      "file": "metrics",
+      "label": "2019년 인구",
+      "meaning": "2019년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2019년 행 없음",
+      "caution": "pop_2018과 동일한 마스킹·노이즈 주의(C-15). 연도별 보유 격자 수가 매년 늘어난다(커버리지 확대, 격자 프레임 자체는 불변) — TYPOLOGY.md §4.2 참조.",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15"
+    },
+    "pop_2020": {
+      "file": "metrics",
+      "label": "2020년 인구",
+      "meaning": "2020년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2020년 행 없음",
+      "caution": "동일 주의(C-15).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15"
+    },
+    "pop_2021": {
+      "file": "metrics",
+      "label": "2021년 인구",
+      "meaning": "2021년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2021년 행 없음",
+      "caution": "동일 주의(C-15).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15"
+    },
+    "pop_2022": {
+      "file": "metrics",
+      "label": "2022년 인구",
+      "meaning": "2022년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2022년 행 없음",
+      "caution": "동일 주의(C-15).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15"
+    },
+    "pop_2023": {
+      "file": "metrics",
+      "label": "2023년 인구",
+      "meaning": "2023년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2023년 행 없음",
+      "caution": "동일 주의(C-15). 같은 이름의 '9023년_*' 오타 파일은 마스터에서 제외됐다(C-1) — 2023년 값은 정상 파일 기준.",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-1, C-15"
+    },
+    "pop_2024": {
+      "file": "metrics",
+      "label": "2024년 인구",
+      "meaning": "2024년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2024년 행 없음",
+      "caution": "axis1_value·axis3_value의 분모 성분. 동일 주의(C-15).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15; docs/TYPOLOGY.md §3"
+    },
+    "biz_2018": {
+      "file": "metrics",
+      "label": "2018년 사업체 수",
+      "meaning": "2018년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2018년 행 없음",
+      "caution": "값 0은 실제 0과 소규모(<3) 마스킹이 섞임, ±4 노이즈(C-15). 2019→2020 전이에 보유 격자 수가 계단식으로 급증(+13.4%, 원인 미판정, C-18) — 7개년 추세를 그대로 해석하면 안 됨.",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "biz_2019": {
+      "file": "metrics",
+      "label": "2019년 사업체 수",
+      "meaning": "2019년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2019년 행 없음",
+      "caution": "동일 주의(C-15, C-18). 2019→2020 전이가 이 필드와 biz_2020 사이에서 일어난다.",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "biz_2020": {
+      "file": "metrics",
+      "label": "2020년 사업체 수",
+      "meaning": "2020년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2020년 행 없음",
+      "caution": "2019→2020 계단식 증가의 도착점(C-18) — 보조 축 '사업체 증가율'을 만들 때 2019년 대신 2020년을 시작점으로 쓰는 이유.",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-18"
+    },
+    "biz_2021": {
+      "file": "metrics",
+      "label": "2021년 사업체 수",
+      "meaning": "2021년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2021년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "biz_2022": {
+      "file": "metrics",
+      "label": "2022년 사업체 수",
+      "meaning": "2022년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2022년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "biz_2023": {
+      "file": "metrics",
+      "label": "2023년 사업체 수",
+      "meaning": "2023년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2023년 행 없음",
+      "caution": "동일 주의(C-15, C-18). '9023년_*' 오타 파일 제외 후 값(C-1).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-1, C-15, C-18"
+    },
+    "biz_2024": {
+      "file": "metrics",
+      "label": "2024년 사업체 수",
+      "meaning": "2024년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2024년 행 없음",
+      "caution": "axis1_value의 분자 성분. biz_2024=0인 338격자 중 74격자(21.9%)에 실제 점포(1~3개)가 있다(MASTER_TABLE.md §3) — 사업체 대체물로 store_cnt를 쓰지 말 것.",
+      "source": "docs/MASTER_TABLE.md §1.1, §3; docs/DATA_INVENTORY.md C-15, C-18; docs/TYPOLOGY.md §3"
+    },
+    "emp_2018": {
+      "file": "metrics",
+      "label": "2018년 종사자 수",
+      "meaning": "2018년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2018년 행 없음",
+      "caution": "biz_*와 같은 격자 집합에서 결측(사업체·종사자는 동일 커버리지). 동일 마스킹·노이즈 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1, §4.3; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "emp_2019": {
+      "file": "metrics",
+      "label": "2019년 종사자 수",
+      "meaning": "2019년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2019년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "emp_2020": {
+      "file": "metrics",
+      "label": "2020년 종사자 수",
+      "meaning": "2020년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2020년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-18"
+    },
+    "emp_2021": {
+      "file": "metrics",
+      "label": "2021년 종사자 수",
+      "meaning": "2021년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2021년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "emp_2022": {
+      "file": "metrics",
+      "label": "2022년 종사자 수",
+      "meaning": "2022년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2022년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "emp_2023": {
+      "file": "metrics",
+      "label": "2023년 종사자 수",
+      "meaning": "2023년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2023년 행 없음",
+      "caution": "동일 주의(C-15, C-18). '9023년_*' 오타 파일 제외 후 값(C-1).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-1, C-15, C-18"
+    },
+    "emp_2024": {
+      "file": "metrics",
+      "label": "2024년 종사자 수",
+      "meaning": "2024년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2024년 행 없음",
+      "caution": "axis1_value의 분모 성분, axis3_value 분모의 절반. 동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18; docs/TYPOLOGY.md §3"
+    },
     "store_cnt": {
       "file": "metrics",
+      "label": "점포 수",
       "meaning": "소상공인 상가(상권)정보 점포 수 — 가맹 제외 업종 키워드 필터 적용(유흥·무도·복권·카지노·마사지·안마)",
       "unit": "개",
       "null_meaning": "없음. 조인 결과 없는 격자는 0으로 채움 — 이 0은 진짜 0이다(좌표 기반 점 데이터라 SGIS의 마스킹 0과 성격이 다름)",
@@ -163,6 +346,7 @@
     },
     "store_cnt_raw": {
       "file": "metrics",
+      "label": "점포 수(필터 전)",
       "meaning": "상가(상권)정보 점포 수 — 가맹 제외 필터 미적용(원본 전량)",
       "unit": "개",
       "null_meaning": "없음",
@@ -171,6 +355,7 @@
     },
     "permit_open_cnt": {
       "file": "metrics",
+      "label": "영업중 음식점 수",
       "meaning": "일반음식점 현재 영업중 업소 수 (영업상태명='영업/정상', 전체 기간 누적)",
       "unit": "개",
       "null_meaning": "없음",
@@ -179,6 +364,7 @@
     },
     "permit_closed_cnt": {
       "file": "metrics",
+      "label": "폐업 음식점 수(전체기간)",
       "meaning": "일반음식점 폐업 업소 수 (영업상태명='폐업', 전체 기간 누적)",
       "unit": "개",
       "null_meaning": "없음",
@@ -187,6 +373,7 @@
     },
     "permit_open_1y": {
       "file": "metrics",
+      "label": "최근 1년 개업 수",
       "meaning": "기준일(2026-09-07) 직전 1년간 인허가된 건수 (이후 폐업 여부 무관)",
       "unit": "개",
       "null_meaning": "없음",
@@ -195,6 +382,7 @@
     },
     "permit_closed_1y": {
       "file": "metrics",
+      "label": "최근 1년 폐업 수",
       "meaning": "기준일 직전 1년간 폐업한 건수",
       "unit": "개",
       "null_meaning": "없음",
@@ -203,6 +391,7 @@
     },
     "permit_open_3y": {
       "file": "metrics",
+      "label": "최근 3년 개업 수",
       "meaning": "기준일 직전 3년간 인허가된 건수",
       "unit": "개",
       "null_meaning": "없음",
@@ -211,6 +400,7 @@
     },
     "permit_closed_3y": {
       "file": "metrics",
+      "label": "최근 3년 폐업 수",
       "meaning": "기준일 직전 3년간 폐업한 건수",
       "unit": "개",
       "null_meaning": "없음",
@@ -219,6 +409,7 @@
     },
     "permit_age_median": {
       "file": "metrics",
+      "label": "업력 중앙값",
       "meaning": "영업중 일반음식점 업소의 업력 (기준일−인허가일자)/365.25 의 중앙값",
       "unit": "년",
       "null_meaning": "영업중 업소가 0인 격자(0년이 아니라 '정의되지 않음' — 실측 결측률 0.8600, 7,475격자)",
@@ -227,6 +418,7 @@
     },
     "permit_age_p25": {
       "file": "metrics",
+      "label": "업력 25분위",
       "meaning": "영업중 일반음식점 업소 업력의 25분위",
       "unit": "년",
       "null_meaning": "영업중 업소가 0인 격자",
@@ -235,6 +427,7 @@
     },
     "permit_age_p75": {
       "file": "metrics",
+      "label": "업력 75분위",
       "meaning": "영업중 일반음식점 업소 업력의 75분위",
       "unit": "년",
       "null_meaning": "영업중 업소가 0인 격자",
@@ -243,6 +436,7 @@
     },
     "tier": {
       "file": "allocation",
+      "label": "우선순위 등급",
       "meaning": "압박 등급 = [axis3_class=='高'] + [axis4_class=='高'] ∈ {0, 1, 2}",
       "unit": "– (정수 0/1/2)",
       "null_meaning": "in_daegu=False(2,718) + in_daegu=True&analysis_target=False(5,141) + analysis_target=True인데 유형 미확정 5격자 = 실측 7,864격자에서 null. rate_c와 달리 non-target-in-daegu 격자에도 0을 주지 않고 null이다.",
@@ -251,6 +445,7 @@
     },
     "rate_c": {
       "file": "allocation",
+      "label": "추가 캐시백률",
       "meaning": "정책 (c) 우선순위 차등의 추가 캐시백률",
       "unit": "decimal fraction (0 / 0.03 / 0.05 만 허용)",
       "null_meaning": "in_daegu=False 격자만 null(실측 2,718건, 정책 관할 밖). in_daegu=True인데 analysis_target=False인 5,141격자는 null이 아니라 0.0(0%p)이 채워져 있다 — '비대상'이라는 한 단어로 뭉뚱그리면 안 된다.",
@@ -259,6 +454,7 @@
     },
     "pay_weight": {
       "file": "allocation",
+      "label": "가맹 가능 점포 수",
       "meaning": "결제액 대리 가중치 = 가맹 가능 점포 수 (store_cnt − n_large − n_ssm)",
       "unit": "개 (점포 수)",
       "null_meaning": "in_daegu=False 격자만 null(실측 2,718건). in_daegu=True&non-target 격자도 값이 있다(0~9, 실측)",
@@ -267,6 +463,7 @@
     },
     "pay_amount_krw": {
       "file": "allocation",
+      "label": "추정 결제액",
       "meaning": "pay_share_daegu(결제 비중) × 발행액 3,000억 — 정책 시나리오상의 추정 결제액",
       "unit": "원 (KRW)",
       "null_meaning": "in_daegu=False 격자만 null(pay_weight와 동일 패턴)",
@@ -275,6 +472,7 @@
     },
     "budget_c_krw": {
       "file": "allocation",
+      "label": "캐시백 배정액",
       "meaning": "정책 C(우선순위 차등)의 격자별 배정액 = pay_amount_krw × rate_c",
       "unit": "원 (KRW)",
       "null_meaning": "in_daegu=False 격자만 null(실측). in_daegu=True&non-target 격자는 rate_c=0 이라 0.0(null 아님)",
