@@ -54,11 +54,19 @@ test('execute 통합: 녹화 plan → 스크립트 스텁이 deliverables 대로
         content: [
           toolUse('t_tbl5', 'build_table', {
             title: plan.deliverables[0].title, download_name: '5p.csv',
-            query: { population: 'analysis_target', filter: { rate_c: [0.05] }, columns: ['grid_cd', 'adm_dong', 'type_label', 'tier', 'rate_c'] },
+            query: {
+              population: 'analysis_target',
+              filter: { type_id: null, tier: null, rate_c: [0.05], axis1_class: null, axis3_class: null, axis4_class: null, adm_dong: null },
+              columns: ['grid_cd', 'adm_dong', 'type_label', 'tier', 'rate_c'], sort: null, limit: null,
+            },
           }),
           toolUse('t_tbl3', 'build_table', {
             title: plan.deliverables[1].title, download_name: '3p.csv',
-            query: { population: 'analysis_target', filter: { rate_c: [0.03] }, columns: ['grid_cd', 'adm_dong', 'type_label', 'tier', 'rate_c'] },
+            query: {
+              population: 'analysis_target',
+              filter: { type_id: null, tier: null, rate_c: [0.03], axis1_class: null, axis3_class: null, axis4_class: null, adm_dong: null },
+              columns: ['grid_cd', 'adm_dong', 'type_label', 'tier', 'rate_c'], sort: null, limit: null,
+            },
           }),
         ],
       }),
@@ -70,8 +78,8 @@ test('execute 통합: 녹화 plan → 스크립트 스텁이 deliverables 대로
         content: [
           toolUse('t_chart', 'build_chart', {
             title: plan.deliverables[2].title, type: 'stacked_bar',
-            query: { population: 'analysis_target', group_by: ['type_label', 'rate_c'], measures: [{ op: 'count', as: 'grids' }] },
-            x: { field: 'type_label', label: '유형' }, y: { field: 'grids', label: '격자 수' }, series: { field: 'rate_c', label: '캐시백 구간' },
+            query: { population: 'analysis_target', filter: null, group_by: ['type_label', 'rate_c'], measures: [{ op: 'count', field: null, as: 'grids' }] },
+            x: { field: 'type_label', label: '유형' }, y: { field: 'grids', label: '격자 수', unit: null }, series: { field: 'rate_c', label: '캐시백 구간' },
           }),
           toolUse('t_map', 'build_map', {
             title: plan.deliverables[3].title, layer: { type: 'builtin', id: 'rate' },

@@ -37,8 +37,11 @@ test('build_chart: execute 실행 중(ctx.emit 있음)이면 artifact 이벤트�
     'build_chart',
     {
       title: '유형별 격자수', type: 'bar',
-      query: { population: 'analysis_target', group_by: ['type_id'], measures: [{ op: 'count', as: 'grids' }] },
-      x: { field: 'type_id', label: '유형' }, y: { field: 'grids', label: '격자 수' },
+      // §1(2026-09-19): build_chart 는 strict:false 지만 ajv 로 구조를 검증한다 — AggregateQuery
+      // 의 filter, measure 의 field 는 "required + nullable" 관례(strict 도구 전용 관례였지만
+      // 여기 ajv 스키마도 그대로 재사용해서 같은 관례를 따른다)라 명시적으로 null 을 넣어야 한다.
+      query: { population: 'analysis_target', filter: null, group_by: ['type_id'], measures: [{ op: 'count', field: null, as: 'grids' }] },
+      x: { field: 'type_id', label: '유형' }, y: { field: 'grids', label: '격자 수', unit: null }, series: null,
     },
     ctx, {}, 'toolu_chart1',
   )
@@ -67,12 +70,53 @@ test('build_table: 격자별 표(ListGridsQuery)도 artifact 로 조립된다', 
   const ctx = makeCtx()
   executeTool(
     'build_table',
-    { title: '후보', download_name: 'x.csv', query: { population: 'analysis_target', columns: ['grid_cd', 'tier'], limit: 5 } },
+    { title: '후보', download_name: 'x.csv', query: { population: 'analysis_target', filter: null, columns: ['grid_cd', 'tier'], sort: null, limit: 5 } },
     ctx, {}, 'toolu_table1',
   )
   const artifact = ctx.artifacts[0]
   assert.equal(artifact.kind, 'table')
   assert.equal(artifact.rows.length, 5)
+})
+
+// §1(2026-09-19): build_chart/build_map/build_table 은 strict:false 라(oneOf 미지원) 생성
+// 시점에 강제되지 않는다 — 서버가 ajv(validateToolInput, web/ai/tools/validate_tool_input.js)로
+// 직접 검증한다. 위반하면 던지고(loop.js 가 잡아 tool_result 를 is_error:true 로 모델에
+// 돌려준다), 정상 입력은 그대로 통과하는지 고정한다.
+test('build_chart: 스키마를 위반한 입력(query 에 없는 필드 group_by2)은 던진다', () => {
+  const ctx = makeCtx()
+  assert.throws(
+    () => executeTool(
+      'build_chart',
+      {
+        title: 't', type: 'bar',
+        query: { population: 'analysis_target', filter: null, group_by2: ['type_id'], measures: [{ op: 'count', field: null, as: 'grids' }] },
+        x: { field: 'type_id', label: '유형' }, y: { field: 'grids', label: '격자 수', unit: null }, series: null,
+      },
+      ctx, {}, 'toolu_bad_chart',
+    ),
+    /build_chart 입력이 스키마를 위반함/,
+  )
+  assert.equal(ctx.artifacts.length, 0, '검증에 실패하면 artifact 가 만들어지면 안 된다')
+})
+
+test('build_map: layer.type 이 builtin/axis 가 아니면 던진다', () => {
+  const ctx = makeCtx()
+  assert.throws(
+    () => executeTool('build_map', { title: 't', layer: { type: 'heatmap', id: 'rate' } }, ctx, {}, 'toolu_bad_map'),
+    /build_map 입력이 스키마를 위반함/,
+  )
+})
+
+test('build_table: 필수 필드(download_name)가 없으면 던진다', () => {
+  const ctx = makeCtx()
+  assert.throws(
+    () => executeTool(
+      'build_table',
+      { title: 't', query: { population: 'analysis_target', filter: null, columns: ['grid_cd'], sort: null, limit: null } },
+      ctx, {}, 'toolu_bad_table',
+    ),
+    /build_table 입력이 스키마를 위반함/,
+  )
 })
 
 test('compute_axis: plan 미리보기(ctx.emit 없음)는 artifact 를 만들지 않는다(§10.4)', () => {

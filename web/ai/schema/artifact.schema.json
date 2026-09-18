@@ -68,10 +68,10 @@
             },
             "y": {
               "type": "object", "additionalProperties": false, "required": ["field", "label"],
-              "properties": { "field": { "type": "string" }, "label": { "type": "string" }, "unit": { "type": "string" } }
+              "properties": { "field": { "type": "string" }, "label": { "type": "string" }, "unit": { "type": ["string", "null"] } }
             },
             "series": {
-              "type": "object", "additionalProperties": false, "required": ["field", "label"],
+              "type": ["object", "null"], "additionalProperties": false, "required": ["field", "label"],
               "properties": { "field": { "type": "string" }, "label": { "type": "string" } }
             },
             "data": { "type": "array", "items": { "type": "object" } }

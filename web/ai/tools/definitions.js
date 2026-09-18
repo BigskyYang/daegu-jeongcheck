@@ -11,9 +11,14 @@
 // strict 도구 호출은 모든 속성을 required 에 넣어야 한다(진짜 선택적 필드가 없다) — 그래서
 // "선택적" 필드는 type 에 "null" 을 추가해 표현한다(예: {"type":["string","null"]}).
 //
-// ⚠️ 이 "required + nullable" 관례는 strict:true 도구에만 해당한다(get_field_catalog·
-// aggregate_grids 등 — 이 파일 아래쪽에 남아 있는 NULLABLE_STRING·CLASS_ENUM·
-// AGGREGATE_FILTER_SCHEMA 류가 그 예). submit_plan 은 strict:false 라 이 제약이 없다 —
+// ⚠️ 이 "required + nullable" 관례가 실제로 "강제"되는 건 strict:true 도구뿐이다
+// (get_field_catalog·aggregate_grids 등 — 이 파일 아래쪽에 남아 있는 NULLABLE_STRING·
+// CLASS_ENUM·AGGREGATE_FILTER_SCHEMA 류가 그 예). build_chart/build_map/build_table 은
+// strict:false(2026-09-18 live 실측, "oneOf 미지원" — 아래 build_chart 주석 참고)인데도 같은
+// 관례를 쓴다 — Anthropic 이 강제해서가 아니라, AGGREGATE_QUERY_SCHEMA·LIST_GRIDS_QUERY_SCHEMA
+// 를 strict:true 인 aggregate_grids 와 그대로 공유하고(복사 안 함), 그 공유 스키마를 그대로
+// ajv 검증(validateToolInput)에도 재사용하기 위해서다 — 일관성을 위한 선택이지 규칙은 아니다.
+// submit_plan 은 strict:false 라 이 제약이 없다 —
 // plan.schema.json 에서 진짜 선택적인 필드(DataNeed.substitute·data_request, AxisPlan.spec 등
 // TS 타입에 `?` 가 붙은 필드)는 여기서도 그냥 required 에서 빼고 값이 없으면 필드째 생략하게
 // 한다. required 로 남겨둔 채 null 을 허용하면, 모델이 "해당 없음"을 null 로 채워 보내고
@@ -34,6 +39,7 @@ import { buildTable } from './build_table.js'
 import { submitPlan } from './submit_plan.js'
 import { submitReport } from './submit_report.js'
 import { validateArtifact } from './validate_artifact.js'
+import { validateToolInput } from './validate_tool_input.js'
 
 const NULLABLE_STRING = { type: ['string', 'null'] }
 const NULLABLE_STRING_ARRAY = { type: ['array', 'null'], items: { type: 'string' } }
@@ -64,6 +70,71 @@ const MEASURE_SCHEMA = {
     field: NULLABLE_STRING,
     as: { type: 'string' },
   },
+}
+
+// §7 AggregateQuery — aggregate_grids 뿐 아니라 build_chart(집계 차트)·build_table(그룹 집계표)
+// 도 같은 모양을 쓴다. 한 곳에 두고 셋 다 참조한다(복사 안 함).
+const AGGREGATE_QUERY_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['population', 'filter', 'group_by', 'measures'],
+  properties: {
+    population: { enum: ['analysis_target', 'in_daegu', 'all'] },
+    filter: AGGREGATE_FILTER_SCHEMA,
+    group_by: {
+      type: 'array',
+      items: { enum: ['type_id', 'type_label', 'tier', 'rate_c', 'adm_dong', 'axis1_class', 'axis3_class', 'axis4_class'] },
+    },
+    measures: { type: 'array', minItems: 1, items: MEASURE_SCHEMA },
+  },
+}
+
+// §7 build_chart 의 query 두 번째 형태(축 히스토그램) — AggregateQuery 와 용도가 다르다.
+const HISTOGRAM_QUERY_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['axis_id', 'histogram_bins'],
+  properties: {
+    axis_id: { type: 'string' },
+    histogram_bins: { type: ['integer', 'null'] },
+  },
+}
+
+// §7 ListGridsQuery — build_table 의 격자별(행 단위) 경로. AggregateQuery 와 용도가 달라 별도
+// 타입이다(§7 "묶지 않는다"). sort[].nulls 는 "last"|"first"|null 세 값만 허용하는 스칼라라
+// enum 에 null 을 값 자체로 넣는다(이 파일의 다른 nullable 패턴 — type 배열에 "null" 추가 —
+// 은 배열·객체용이라 스칼라 enum 에는 이 방식이 더 자연스럽다).
+const LIST_GRIDS_QUERY_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['population', 'filter', 'columns', 'sort', 'limit'],
+  properties: {
+    population: { enum: ['analysis_target', 'in_daegu', 'all'] },
+    filter: AGGREGATE_FILTER_SCHEMA,
+    columns: { type: 'array', minItems: 1, items: { type: 'string' } },
+    sort: {
+      type: ['array', 'null'],
+      items: {
+        type: 'object', additionalProperties: false, required: ['field', 'direction', 'nulls'],
+        properties: {
+          field: { type: 'string' },
+          direction: { enum: ['asc', 'desc'] },
+          nulls: { enum: ['last', 'first', null] },
+        },
+      },
+    },
+    limit: { type: ['integer', 'null'] },
+  },
+}
+
+// §6 chart.x/y/series 의 {field, label, unit?} 모양 — unit 이 있는 y 와 없는 x 를 따로 둔다.
+const CHART_AXIS_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['field', 'label'],
+  properties: { field: { type: 'string' }, label: { type: 'string' } },
+}
+const CHART_Y_AXIS_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['field', 'label', 'unit'],
+  properties: { field: { type: 'string' }, label: { type: 'string' }, unit: NULLABLE_STRING },
+}
+// series 는 §6 상 선택적(series?) — object|null 로 표현한다(이 파일에서 처음 쓰는 "nullable
+// object" 패턴. NULLABLE_STRING/NULLABLE_STRING_ARRAY 와 같은 원리를 object 에 적용한 것).
+const NULLABLE_CHART_SERIES_SCHEMA = {
+  type: ['object', 'null'], additionalProperties: false, required: ['field', 'label'],
+  properties: { field: { type: 'string' }, label: { type: 'string' } },
 }
 
 const AXIS_SPEC_SCHEMA = {
@@ -279,18 +350,7 @@ export const TOOL_DEFINITIONS = {
     name: 'aggregate_grids',
     description: '분석 대상 격자를 필터·그룹별로 집계한다. 숫자가 필요하면 반드시 이 도구를 쓴다. 격자를 한 줄씩 보려면 이 도구가 아니라 build_table(ListGridsQuery) 을 쓴다.',
     strict: true,
-    input_schema: {
-      type: 'object', additionalProperties: false, required: ['population', 'filter', 'group_by', 'measures'],
-      properties: {
-        population: { enum: ['analysis_target', 'in_daegu', 'all'] },
-        filter: AGGREGATE_FILTER_SCHEMA,
-        group_by: {
-          type: 'array',
-          items: { enum: ['type_id', 'type_label', 'tier', 'rate_c', 'adm_dong', 'axis1_class', 'axis3_class', 'axis4_class'] },
-        },
-        measures: { type: 'array', minItems: 1, items: MEASURE_SCHEMA },
-      },
-    },
+    input_schema: AGGREGATE_QUERY_SCHEMA,
   },
   compute_axis: {
     name: 'compute_axis',
@@ -298,41 +358,69 @@ export const TOOL_DEFINITIONS = {
     strict: true,
     input_schema: AXIS_SPEC_SCHEMA,
   },
+  // ⚠️ build_chart·build_map·build_table 실측(2026-09-18 live execute 1차 시도, 400):
+  // "tools.3.custom: For 'object' type, additionalProperties must be explicitly set to false" —
+  // query/layer/x/y/series 가 그냥 {type:"object"}였다(모든 object 노드에 additionalProperties
+  // 필요, 파일 상단 주석이 이미 이 규칙을 알고 있었는데 이 세 도구만 빠뜨렸었다).
+  // ⚠️ strict:true 로 고치려고 query/layer 를 oneOf(AggregateQuery | 축 히스토그램, builtin
+  // 레이어 | axis 레이어)로 표현했더니, count_tokens 사전 점검(scripts/check-tool-schemas.mjs)이
+  // **"Schema type 'oneOf' is not supported"** 로 즉시 거부했다(2026-09-18) — Anthropic strict
+  // 도구 스키마는 oneOf 자체를 안 받는다(과금 없는 조회에서 잡아냈다, 실제 생성 요청 전). query/
+  // layer 는 진짜 합집합이라 oneOf 없이 한 스키마로 못 담는다 — submit_plan 과 같은 근거로
+  // strict:false 로 뺀다(§7 "다른 도구를 strict 에서 빼려면 같은 근거(재현 기록)가 있어야
+  // 한다" — 이게 그 재현 기록). 아래 스키마(oneOf 포함)는 강제되진 않지만 모델이 읽는 문서로는
+  // 유효해 그대로 둔다 — 실제 강제는 executeTool 의 validateToolInput() 이 ajv 로 한다(아래
+  // dispatcher, web/ai/tools/validate_tool_input.js).
   build_chart: {
     name: 'build_chart',
     description: '(execute 전용) 그래프 결과물을 만든다. plan 단계에서는 호출하지 않는다.',
-    strict: true,
+    strict: false,
     input_schema: {
       type: 'object', additionalProperties: false, required: ['title', 'type', 'query', 'x', 'y', 'series'],
       properties: {
         title: { type: 'string' },
         type: { enum: ['bar', 'stacked_bar', 'line', 'histogram'] },
-        query: {
-          type: 'object',
-          description: 'AggregateQuery 또는 {axis_id, histogram_bins}',
-        },
-        x: { type: 'object' },
-        y: { type: 'object' },
-        series: { type: ['object', 'null'] },
+        query: { oneOf: [AGGREGATE_QUERY_SCHEMA, HISTOGRAM_QUERY_SCHEMA] },
+        x: CHART_AXIS_SCHEMA,
+        y: CHART_Y_AXIS_SCHEMA,
+        series: NULLABLE_CHART_SERIES_SCHEMA,
       },
     },
   },
   build_map: {
     name: 'build_map',
     description: '(execute 전용) 지도 레이어 결과물을 만든다. plan 단계에서는 호출하지 않는다.',
-    strict: true,
+    strict: false, // build_chart 와 같은 이유(layer 의 oneOf) — 위 build_chart 주석 참고
     input_schema: {
       type: 'object', additionalProperties: false, required: ['title', 'layer'],
-      properties: { title: { type: 'string' }, layer: { type: 'object' } },
+      properties: {
+        title: { type: 'string' },
+        layer: {
+          oneOf: [
+            {
+              type: 'object', additionalProperties: false, required: ['type', 'id'],
+              properties: { type: { const: 'builtin' }, id: { enum: ['overview', 'type', 'axis1', 'axis3', 'axis4', 'rate'] } },
+            },
+            {
+              type: 'object', additionalProperties: false, required: ['type', 'axis_id'],
+              properties: { type: { const: 'axis' }, axis_id: { type: 'string' } },
+            },
+          ],
+        },
+      },
     },
   },
   build_table: {
     name: 'build_table',
     description: '(execute 전용) 표 결과물을 만든다. 격자 한 줄씩(ListGridsQuery) 또는 그룹 집계(AggregateQuery) 둘 다 가능. plan 단계에서는 호출하지 않는다.',
-    strict: true,
+    strict: false, // build_chart 와 같은 이유(query 의 oneOf) — 위 build_chart 주석 참고
     input_schema: {
       type: 'object', additionalProperties: false, required: ['title', 'query', 'download_name'],
-      properties: { title: { type: 'string' }, query: { type: 'object' }, download_name: { type: 'string' } },
+      properties: {
+        title: { type: 'string' },
+        query: { oneOf: [LIST_GRIDS_QUERY_SCHEMA, AGGREGATE_QUERY_SCHEMA] },
+        download_name: { type: 'string' },
+      },
     },
   },
   submit_plan: {
@@ -504,6 +592,18 @@ function emitArtifact(ctx, artifact) {
   ctx.emit?.({ type: 'artifact', artifact: normalized })
 }
 
+// §1(2026-09-19): build_chart/build_map/build_table 는 strict:false 라(oneOf 미지원, 위 도구
+// 정의의 build_chart 주석 참고) 생성 시점에 입력이 강제되지 않는다 — 여기서 손으로 검증한다.
+// 실패하면 던진다: 다른 build_* 도구들도 이미 잘못된 입력에 throw 로 반응해 왔고(예:
+// buildMap 의 "알 수 없는 builtin 레이어"), loop.js 가 이걸 잡아 tool_result 를
+// is_error:true 로 모델에 돌려준다 — 모델이 보고 고쳐서 다시 부를 수 있다.
+function assertValidToolInput(name, input) {
+  const { ok, errors } = validateToolInput(name, TOOL_DEFINITIONS[name].input_schema, input)
+  if (!ok) {
+    throw new Error(`${name} 입력이 스키마를 위반함: ${errors.join('; ')}`)
+  }
+}
+
 export function executeTool(name, input, ctx, turnMeta, toolUseId) {
   switch (name) {
     case 'get_data_inventory': {
@@ -582,6 +682,7 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
       }
     }
     case 'build_chart': {
+      assertValidToolInput('build_chart', input)
       const out = buildChart(input, ctx)
       // build_chart.js 는 source.call_id 를 모른다(그 모듈은 tool_use.id 를 안 받는다) —
       // 여기서 채운다. §6 source: {tool, call_id, input} 의 call_id 필수.
@@ -593,6 +694,7 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
       return { content: JSON.stringify(out.result), detail: `데이터 포인트 ${out.result.n_points}개`, state: 'done' }
     }
     case 'build_map': {
+      assertValidToolInput('build_map', input)
       const out = buildMap(input, ctx)
       const artifact = { schema_version: 'artifact.v1', id: makeArtifactId('map', toolUseId), kind: 'map', ...out.artifact }
       emitArtifact(ctx, artifact)
@@ -600,6 +702,7 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
       return { content: JSON.stringify(out.result), detail: layerDetail, state: 'done' }
     }
     case 'build_table': {
+      assertValidToolInput('build_table', input)
       const out = buildTable(input, ctx)
       const artifact = { schema_version: 'artifact.v1', id: makeArtifactId('table', toolUseId), kind: 'table', ...out.artifact }
       emitArtifact(ctx, artifact)
