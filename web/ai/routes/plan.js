@@ -177,6 +177,12 @@ export async function handlePlan(req, res, env) {
     case 'end_turn_without_tool':
       emit({ type: 'error', code: 'validation', message: '계획을 제출하지 않고 응답이 끝났습니다.', retryable: true })
       break
+    case 'max_tokens':
+      // §7 A-2: loop.js 가 max_tokens 로 잘린 턴을 디스패치 전에 가로채 여기로 넘긴다 — 빈/불완전한
+      // 도구 입력을 "검증 오류"로 모델에게 돌려보내 재시도(→ 재시도도 같은 이유로 잘림)시키는
+      // 악순환 대신, 사용자에게 원인이 분명한 오류로 즉시 알린다.
+      emit({ type: 'error', code: 'upstream', message: '모델 응답이 최대 길이에 도달해 계획을 완성하지 못했습니다. 다시 시도해 주세요.', retryable: true })
+      break
     case 'refusal':
       emit({ type: 'error', code: 'refusal', message: '요청을 처리할 수 없습니다.', retryable: false })
       break

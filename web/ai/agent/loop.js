@@ -37,8 +37,13 @@ export async function runAgent({
   nudgeMessage,
   maxNudges = 1,
   finalToolNames = [],
+  // §7 [C] 테스트 전용 주입점 — 기본은 실제 Anthropic 클라이언트. 단위 테스트가 네트워크 없이
+  // "클라이언트 연결 종료(signal abort) 시 루프가 새 턴을 시작하지 않는다"를 고정하려면 진짜
+  // API 콜을 흉내 내는 스텁이 필요한데, 이 파일이 `new Anthropic(...)` 을 직접 만들면 주입할
+  // 자리가 없었다. 운영 경로(routes/plan.js)는 이 인자를 넘기지 않으므로 동작은 그대로다.
+  createClient = (key) => new Anthropic({ apiKey: key }),
 }) {
-  const client = new Anthropic({ apiKey })
+  const client = createClient(apiKey)
   const usage = EMPTY_USAGE()
   const finalToolNameSet = new Set(finalToolNames)
   let nudges = 0
@@ -78,6 +83,19 @@ export async function runAgent({
     // §7 미결 ① 진단용 — executeTool 에 이 턴의 stop_reason·output_tokens 를 같이 넘긴다
     // (submit_plan 구조 검증 실패 시 max_tokens 절단 여부를 가리는 데 쓴다).
     const turnMeta = { stopReason: message.stop_reason, outputTokens: message.usage?.output_tokens }
+
+    // §7 A-2: max_tokens 로 잘린 턴은 디스패치하지 않고 여기서 바로 끝낸다. 실측(2026-09-18):
+    // content_block_start 가 이미 나간 tool_use 블록은 잘려도 message.content 에 남아 위
+    // toolUses 에 걸린다 — 그래서 이 검사 없이 그대로 진행하면 submit_plan 이 정상 호출된 것처럼
+    // 실행되고, partial-JSON 파서가 남긴 빈/불완전한 input 이 "(root) must be object" 류의
+    // 스키마 오류로 모델에게 재시도 피드백된다. 모델은 진짜 원인(예산 부족)을 스키마 오류에서
+    // 유추할 수 없어 사고 토큰을 더 쓰며 재시도하고, 재시도 턴도 같은 이유로 다시 잘린다(실측:
+    // 두 독립 실행 모두 재시도 턴에서 output_tokens 가 다시 정확히 maxTokens 만큼 찍힘) — 이
+    // 악순환을 끊는다. 잘린 턴은 도구 호출이 있든 없든(텍스트만 잘렸어도) 정상 진행할 방법이
+    // 없으므로 무조건 여기서 끝낸다.
+    if (turnMeta.stopReason === 'max_tokens') {
+      return { stopReason: 'max_tokens', usage }
+    }
 
     // "마지막 턴" = 제출 도구(submit_plan/submit_report)를 부른 턴, 또는 도구 호출이 아예
     // 없는 턴(end_turn — 넛지로 이어지든 진짜 끝이든, 그 시점까지의 설명은 보여줄 가치가 있다).

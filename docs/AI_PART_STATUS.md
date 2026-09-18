@@ -266,15 +266,102 @@ mock 화면에는 "…요청으로 이해했습니다" 3~4문장이 있는데 li
 
 **2026-09-18 결과**: ①②조치 후 1차 통과 확인(113초, 재시도 0회) — 멈추지 않고 통과.
 
-### ⑥ (신규 발견, 미해결) `data_needs[].warnings_note` — 스키마에 없는 필드를 모델이 추가
+### ⑥ `data_needs[].warnings_note` — 스키마에 없는 필드를 모델이 추가 — 조치 완료 (2026-09-18, 후속 세션)
 
-①의 재현 과정에서 두 실행 모두 **1차 제출**이 `data_needs[1..4]`에 `warnings_note`라는,
-스키마(`DATA_NEED_SCHEMA`/`plan.schema.json` 어디에도 없는) 필드를 추가해 구조 검증에 실패했다
-(`additionalProperties` 위반, 재시도로 해결되긴 함). ①②의 세 가설 어디에도 해당하지 않는
-별개 원인이라 이번 작업 범위 밖 — 위 ⑤ 규칙대로 손대지 않고 기록만 한다(1차 통과가 됐으니
-멈출 필요는 없었지만, 다음에 재발하면 볼 것). 모델이 `warnings[]` 항목에 못다 한 설명을
-붙이려는 것으로 보이니, `warnings[].text`를 더 쓰게 하거나 스키마에 선택적 필드로 열어주는 것
-중 하나를 판단할 것.
+**이번 세션은 라이브 호출·dev 서버 호출 없이, 기존 로그·녹화 파일·단위 테스트만으로 진행했다**
+(지시 사항). 3회 중 2회 발생(재시도 1회, 100초+ 소모)해 범위 밖으로 두지 않고 처리했다.
+
+**로그에서 확인 가능한 내용의 한계**: `warnings_note`에 실제로 어떤 텍스트가 들어갔는지는
+**복구할 수 없다.** ajv `additionalProperties` 오류의 `rawErrors`는 필드 *이름*만 담고(`params:
+{additionalProperty:"warnings_note"}`), 값은 담지 않는다. SSE·녹화 파일에도 없다 —
+`tool_use.input`은 검증을 통과한 뒤에만 `plan` 이벤트로 나가므로, 실패한 시도의 원본 값은
+애초에 어디에도 저장되지 않았다. (참고: 이 경험 자체가 診단 로깅의 다음 개선점이다 — 구조
+실패 시 거부된 필드의 값도 로깅했다면 이번에 바로 볼 수 있었다. 이번 작업 범위 밖이라 로깅은
+추가하지 않았다.)
+
+**스키마 일치 확인**: `definitions.js`의 `DATA_NEED_SCHEMA`와 `plan.schema.json`의
+`DataNeed`는 **둘 다 `additionalProperties: false`로 이미 일치**했다 — 불일치가 원인이 아니다.
+그런데도 실패 전에 걸러지지 않은 이유는 정확히 예상대로였다: `submit_plan`이 `strict:false`라
+Claude 쪽 제약 디코딩이 스키마를 강제하지 않고, 서버의 사후 ajv 검증(`plan.schema.json`)에서만
+걸러진다 — 검증 자체는 정확히 설계대로 동작했고(거부 후 재시도로 복구), 비용은 재시도 1회분.
+
+**기존 파일 일치 테스트의 사각지대 발견 및 보강**: `submit_plan_and_report.test.js`의 스키마
+일치 테스트(`compareSchemaTrees`)는 `required`·`null` 허용 범위만 비교하고 `additionalProperties`
+자체는 비교하지 않았다 — 두 파일이 "함께" 느슨해져도 못 잡는 사각지대였다(이번 건은 둘 다
+맞았기 때문에 우연히 안 걸렸을 뿐). 세 가지를 추가했다:
+1. `compareSchemaTrees`에 `additionalProperties` 값 비교 추가.
+2. `definitions.js`·`plan.schema.json` 각각에 대해 "모든 object 필드가
+   `additionalProperties:false`로 잠겨 있다"는 독립 불변 조건 테스트 2개(같이 틀리는 경우 대비).
+3. **[검증] 재현 테스트**: 정확한 원본 입력은 복구 불가하므로, 로그가 알려주는 모양(`data_needs[]`
+   항목에 스키마에 없는 필드가 붙음)대로 최소 재구성해 `warnings_note`가 있으면 거부·없으면
+   통과함을 고정(`submit_plan_and_report.test.js`).
+
+**조치**: `submit_plan` 도구 `description`에 "정의된 필드 외 추가 금지 + 못다 한 설명은 기존
+필드(`reason`/`warnings[]`/`substitute.caveat`)에 쓸 것"을 명시.
+**기존 필드로 충분한가 판단**: `reason`(판정 이유)과 `warnings[].text`/`evidence`(항목별 경고,
+배열이라 필요하면 항목 추가 가능)가 이미 자유 텍스트라 통상적인 설명 필요는 커버된다. 다만
+`warnings_note`가 정확히 무슨 내용이었는지 복구 못 했으므로, "여러 경고를 종합하는 메모"처럼
+`warnings[]`의 개별 항목 구조로 담기 애매한 내용이었을 가능성은 배제 못 한다 — **금지 문구만으로
+재발할 수 있다는 전제하에, 다음에 다른 이름(예: `note`, `summary_note`)으로 또 나타나는지
+지켜볼 것.**
+
+### ⑦ (신규, A-2) `max_tokens` 절단 턴은 디스패치 전에 걸러낸다 — 조치 완료 (2026-09-18)
+
+①에서 확인된 재발 방지책. `agent/loop.js`에서 `message.stop_reason === "max_tokens"`이면
+`toolUses`를 실행하지 않고 즉시 `{stopReason:"max_tokens"}`로 종료한다(`routes/plan.js`가 이를
+받아 `error(code:"upstream", retryable:true)`로 사용자에게 알린다) — 잘린 `tool_use.input`이
+스키마 오류로 모델에게 재시도 피드백되어, 모델이 진짜 원인(예산 부족)을 유추 못 하고 사고
+토큰을 더 쓰다 또 잘리는 악순환을 막는다. `loop.js`에 `createClient` 주입점을 추가해 실제 API
+없이 스텁으로 검증하는 단위 테스트 3개(`agent_loop.test.js`) 작성 — abort 즉시 종료, 도구
+실행 중 abort 시 다음 턴 미시작, `max_tokens` 턴 도구 미실행.
+
+**1차 턴과 재시도 턴의 사고 토큰 비교 (로그 기반 추정)**: 실측(①)에서 1차 시도는
+`output_tokens` 7,884/7,025로 16,000 상한에 여유가 있었는데, 재시도 시도는 두 실행 모두
+정확히 16,000(=상한)에서 잘렸다. `submit_plan`이 `strict:false`라 부분 수정이 불가능해 매
+시도 Plan 전체(7,600자 ≈ 2,000토큰)를 처음부터 다시 써야 하는 것은 1차·재시도 공통이다 —
+그런데도 재시도만 두 배 이상(7천→16천+) 늘어난 것은, 재시도 턴에는 **직전 ajv 오류 메시지를
+읽고 "무엇이 틀렸는지" 추론하는 사고(thinking) 토큰이 추가로 들어가기 때문**으로 보인다(Opus 5
+adaptive thinking은 `max_tokens` 예산을 텍스트·도구 입력과 공유한다, §10.1). 정확한 사고
+토큰량 자체는 로그에 분리돼 있지 않아(`output_tokens`만 합산 기록) 추정이다.
+
+### ⑧ (신규, C) 클라이언트 연결 종료 시 서버 abort — 배선은 맞으나 실패 재현은 미확정 (2026-09-18)
+
+1회차에서 curl을 죽였는데 서버 요청이 끊기지 않은 것(§①의 "부작용")이 내 프로세스 관리
+실수가 아니라 **버그일 가능성**을 코드 정적 검토 + 단위 테스트로 확인했다(라이브 재호출 없이).
+
+**코드 배선 자체는 맞다**:
+- `routes/plan.js`: `req.on('close', () => { clientDisconnected = true; controller.abort() })`,
+  `controller.signal`을 `runAgent`에 전달.
+- `agent/loop.js`: 매 턴 `client.messages.stream({...}, { signal })`로 그대로 전달, 루프 최상단에서
+  `if (signal.aborted) return {stopReason:'aborted', usage}`, `catch`에서 `AbortError`도 처리.
+- `@anthropic-ai/sdk`의 `MessageStream._createMessage`(node_modules 코드 확인)도 전달받은
+  `signal`에 `abort` 리스너를 걸어 내부 `this.controller`로 전파하고, 그 컨트롤러의 signal을
+  실제 `messages.create(...)` 호출에 넘긴다 — SDK 쪽 배선도 표준적인 패턴으로 맞다.
+- `vitePlugin.js`의 `server.middlewares.use(...)`는 Vite(connect) 미들웨어가 Node 표준
+  `http.IncomingMessage`/`ServerResponse`를 그대로 넘기는 구조라, `req`를 감싸거나 가로채는
+  코드는 없다.
+
+**단위 테스트로 고정**: `agent_loop.test.js`에 Anthropic 클라이언트를 흉내 내는 스텁을 붙여
+"도구 실행 중 signal 이 abort 되면 `loop.js`가 다음 턴(=다음 `stream()` 호출)을 시작하지
+않는다"를 검증 — 통과. **즉, 우리 코드 쪽 로직은 signal 이 실제로 aborted 되기만 하면 올바르게
+멈춘다.**
+
+**그런데도 실측에서 안 끊긴 이유는 확정하지 못했다** — 라이브 재현이 이번 지시로 금지돼 있다.
+녹화 파일(`plan-2026-09-18T03-18-{17,32}Z.json`)은 둘 다 `req.on('close')`가 아니라 서버의
+360초 타임아웃으로 끝났다는 것만 보여주고, `req`의 `close` 이벤트 발화 여부 자체는 로그에
+남지 않는다(찍는 코드가 없다). 가능한 원인(우선순위 순, 전부 라이브 확인 필요):
+1. Vite dev 서버가 SSE처럼 오래 열어두는 청크 응답에서 `req`의 `close` 이벤트를 예상만큼
+   즉시 전파하지 않을 가능성 — Node 자체 동작이라기보다 dev 서버 환경 특유의 지연/미발화 가능성.
+2. curl 프로세스를 죽인 시점이 예상보다 늦어(툴 호출 간 실제 경과 시간이 수 초 이상), 이미
+   Anthropic 쪽 첫 응답을 기다리는 중이었을 수는 있지만, 그렇더라도 `close`가 발화됐다면 그
+   시점 이후 즉시 멈췄어야 한다 — 350초 넘게 계속 진행된 것은 이 가설만으로는 설명되지 않는다.
+3. (배제) 두 요청이 진짜 동시에 있었다는 것 자체는 ctx.submitPlanAttempts 로그(1/3·1/3·2/3·2/3
+   패턴)로 이미 확정 — 이는 abort 실패의 원인이 아니라 결과다.
+
+**다음에 확인할 것(라이브 필요, 이번엔 하지 않음)**: `req.on('close', ...)` 콜백 맨 앞에 임시로
+`console.error('[debug] req closed')` 를 찍고 curl 을 죽여, 이 로그가 뜨는지·언제 뜨는지부터
+본다. 안 뜨면 (1)이 원인, 뜨는데도 계속 진행되면 signal 전파 이후 어딘가(SDK 내부 fetch 취소
+동작)가 원인.
 
 ---
 

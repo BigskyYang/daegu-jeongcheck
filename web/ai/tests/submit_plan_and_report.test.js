@@ -237,6 +237,18 @@ function compareSchemaTrees(inline, def, planSchemaRoot, path, mismatches) {
     mismatches.push(`${path}: definitions.js 는 null 을 허용하는데 plan.schema.json 은 아님`)
   }
 
+  // 2026-09-18 §7 A-1: warnings_note 처럼 스키마에 없는 필드를 모델이 추가하는 사고가 있었다.
+  // 그 자체는 두 파일 다 additionalProperties:false 로 맞게 막고 있었지만(실제로 재시도로
+  // 걸러졌다), 이 비교 테스트는 그 값을 아예 안 봐서 "한쪽만 풀렸는데 통과" 하는 사각지대가
+  // 있었다 — 막는다. object 타입인데 한쪽만 additionalProperties 를 선언한 경우도 잡는다.
+  if (def.properties || inline.properties) {
+    const inlineAP = 'additionalProperties' in inline ? inline.additionalProperties : undefined
+    const defAP = 'additionalProperties' in def ? def.additionalProperties : undefined
+    if (inlineAP !== defAP) {
+      mismatches.push(`${path}: additionalProperties 가 다름 (definitions.js=${JSON.stringify(inlineAP)}, plan.schema.json=${JSON.stringify(defAP)})`)
+    }
+  }
+
   if (def.properties) {
     const inlineRequired = new Set(inline.required ?? [])
     const defRequired = new Set(def.required ?? [])
@@ -293,4 +305,60 @@ test('submit_plan 은 strict:false 이므로 required+nullable 조합(strict 전
   const violations = []
   findRequiredNullableViolations(TOOL_DEFINITIONS.submit_plan.input_schema, 'input_schema', violations)
   assert.deepEqual(violations, [])
+})
+
+// 같은 사각지대를 additionalProperties 에도 적용한다(§7 A-1, 2026-09-18) — object 인데
+// properties 가 있으면서 additionalProperties 를 false 로 안 잠근 자리가 하나라도 있으면, 두
+// 스키마가 "같이" 느슨해져도 위 비교 테스트는 못 잡는다. definitions.js 트리 하나만으로 확인한다.
+function findMissingAdditionalPropertiesFalse(schema, path, violations) {
+  if (!schema || typeof schema !== 'object') return
+  if (schema.properties) {
+    if (schema.additionalProperties !== false) violations.push(path)
+    for (const [key, propSchema] of Object.entries(schema.properties)) {
+      findMissingAdditionalPropertiesFalse(propSchema, `${path}.${key}`, violations)
+    }
+  }
+  if (schema.items) findMissingAdditionalPropertiesFalse(schema.items, `${path}[]`, violations)
+}
+
+test('submit_plan 의 모든 object 필드는 additionalProperties:false 로 잠겨 있다 (스키마에 없는 필드 추가 방지)', () => {
+  const violations = []
+  findMissingAdditionalPropertiesFalse(TOOL_DEFINITIONS.submit_plan.input_schema, 'input_schema', violations)
+  assert.deepEqual(violations, [])
+})
+
+test('plan.schema.json 의 모든 object 필드도 additionalProperties:false 로 잠겨 있다', () => {
+  const schemaPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'schema', 'plan.schema.json')
+  const planSchemaRoot = JSON.parse(readFileSync(schemaPath, 'utf-8'))
+  const violations = []
+  // $defs 도 각각 훑는다 — 루트에서 $ref 로만 내려가면 어떤 $def 가 한 번도 안 걸릴 수 있다.
+  findMissingAdditionalPropertiesFalse(planSchemaRoot, 'plan.schema.json', violations)
+  for (const [name, def] of Object.entries(planSchemaRoot.$defs ?? {})) {
+    findMissingAdditionalPropertiesFalse(def, `$defs.${name}`, violations)
+  }
+  assert.deepEqual(violations, [])
+})
+
+// [검증] §7 A-1: 실제 라이브 실행에서 모델이 data_needs[] 에 스키마에 없는 "warnings_note" 필드를
+// 추가해 구조 검증에 실패했다(재현 로그: instancePath=/data_needs/N,
+// additionalProperty="warnings_note"). 그 턴의 정확한 plan 전체는 SSE/녹화 어디에도 남지 않는다
+// — tool_use.input 은 검증을 통과한 뒤에만 `plan` 이벤트로 나가고, 실패한 시도의 원본 값은
+// 서버 콘솔에 필드 "이름"만 찍힌다(rawAjvErrors 의 params.additionalProperty). 그래서 정확히
+// 같은 입력을 다시 넣을 수는 없고, 로그가 알려주는 모양(해당 필드가 data_needs[] 항목에 붙어
+// 있었다)대로 최소 재구성해 검증 메커니즘 자체를 고정한다.
+test('submit_plan: data_needs[] 에 스키마에 없는 warnings_note 필드가 있으면 거부하고, 빼면 통과한다 (§7 A-1 재현)', () => {
+  const withExtraField = {
+    ...MINIMAL_VALID_PLAN,
+    data_needs: [
+      { ...MINIMAL_VALID_PLAN.data_needs[0], warnings_note: '모델이 지어낸 필드' },
+    ],
+  }
+  const rejected = submitPlan({ plan: withExtraField })
+  assert.equal(rejected.ok, false)
+  assert.equal(rejected.source, 'structure')
+  assert.ok(rejected.rawErrors.some((e) => e.params?.additionalProperty === 'warnings_note'))
+
+  const { warnings_note, ...withoutExtraField } = withExtraField.data_needs[0]
+  const accepted = submitPlan({ plan: { ...withExtraField, data_needs: [withoutExtraField] } })
+  assert.deepEqual(accepted, { ok: true })
 })
