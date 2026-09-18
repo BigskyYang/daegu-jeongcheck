@@ -168,7 +168,7 @@ export async function runAgent({
       const outcomes = []
       for (const tu of group) {
         try {
-          const outcome = await executeTool(name, tu.input, turnMeta)
+          const outcome = await executeTool(name, tu.input, turnMeta, tu.id)
           outcomes.push({ tu, outcome })
         } catch (err) {
           outcomes.push({ tu, error: err })
@@ -191,6 +191,14 @@ export async function runAgent({
           continue
         }
         results.push({ type: 'tool_result', tool_use_id: tu.id, content: outcome.content })
+        // §6 보고서 수치 대조 같은, "도구 자체는 성공했지만 그 위의 내용 검사에서 문제를
+        // 찾았다"는 별도 알림을 위한 일반 메커니즘이다 — 어떤 도구든 outcome.extraStatus 를
+        // 채우면 그 도구의 메인 status 줄과 별개로 한 줄 더 emit 된다(id 는 `${tu.id}${suffix}`
+        // 라 그 tool_use 로 추적된다). 지금은 definitions.js 의 submit_report case 만 쓴다.
+        if (outcome.extraStatus) {
+          const { suffix, label, state: exState, detail: exDetail } = outcome.extraStatus
+          emit({ type: 'status', step: { id: `${tu.id}${suffix}`, label, state: exState, detail: exDetail } })
+        }
         if (outcome.terminate && !stop) stop = outcome
       }
     }

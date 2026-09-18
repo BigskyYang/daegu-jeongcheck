@@ -7,6 +7,7 @@
 
 import { loadEnv } from 'vite'
 import { handlePlan } from './routes/plan.js'
+import { handleExecute } from './routes/execute.js'
 
 export function jungcheckAi() {
   return {
@@ -29,6 +30,22 @@ export function jungcheckAi() {
         }
         handlePlan(req, res, env).catch((err) => {
           console.error('[jungcheck-ai] /api/ai/plan 처리 중 오류:', err)
+          if (!res.headersSent) {
+            res.writeHead(500, { 'Content-Type': 'application/json' })
+            res.end(JSON.stringify({ error: 'upstream', message: '서버 오류' }))
+          } else if (!res.writableEnded) {
+            res.end()
+          }
+        })
+      })
+
+      server.middlewares.use('/api/ai/execute', (req, res, next) => {
+        if (req.method !== 'POST') {
+          next()
+          return
+        }
+        handleExecute(req, res, env).catch((err) => {
+          console.error('[jungcheck-ai] /api/ai/execute 처리 중 오류:', err)
           if (!res.headersSent) {
             res.writeHead(500, { 'Content-Type': 'application/json' })
             res.end(JSON.stringify({ error: 'upstream', message: '서버 오류' }))

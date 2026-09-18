@@ -1,18 +1,16 @@
 // docs/AI_HANDOFF.md §4·§5·§10 POST /api/ai/plan.
 
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { runAgent } from '../agent/loop.js'
 import { createSseEmitter } from '../agent/sse.js'
 import { SYSTEM_PROMPT } from '../agent/systemPrompt.js'
 import { PLAN_TOOL_DEFINITIONS, executeTool } from '../tools/definitions.js'
+import { readJsonBody, makeRunId, wireAbortOnDisconnect, saveRecording } from './_shared.js'
 
-const RECORDINGS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'recordings')
 // 실측(2026-09-17, 인수 테스트 1 재실행): 도구 호출이 7개(중복 포함)로 늘면서 240초 상한에
 // 걸려 submit_plan 까지 못 갔다(녹화 web/ai/recordings/plan-2026-09-17T07-37-53-334Z.json).
 // systemPrompt 의 도구 중복 호출 억제 + max_tokens 축소로 줄어들 것으로 보이지만, 여유를 넉넉히
-// 남기기 위해 360초로 올린다. execute 는 4단계에서 따로 실측 후 정한다.
+// 남기기 위해 360초로 올린다. execute 는 routes/execute.js 에 별도 상한이 있다(4단계 실측 전 —
+// 그 파일 상단 주석 참고).
 const PLAN_TIME_LIMIT_MS = 360_000
 // §7 미결 ① 실측 확정(2026-09-18, definitions.js 의 logSubmitPlanStructureFailure 로 확인):
 // 16000 은 너무 낮다. 재제출 턴(모델이 이전 오류를 고치며 사고 토큰까지 쓰는 턴)에서 두 차례
@@ -29,53 +27,6 @@ const PLAN_TIME_LIMIT_MS = 360_000
 // 원래 판단은 유지 — 정상 산출물은 최대 ~3천 토큰이므로 32000 이면 사고 토큰을 감안해도 충분).
 const PLAN_MAX_TOKENS = 32_000
 const NUDGE_MESSAGE = '아직 계획을 제출하지 않았습니다. submit_plan 도구로 계획을 제출해 주세요.'
-
-function readJsonBody(req) {
-  return new Promise((resolve, reject) => {
-    let data = ''
-    req.on('data', (chunk) => {
-      data += chunk
-    })
-    req.on('end', () => {
-      try {
-        resolve(data ? JSON.parse(data) : {})
-      } catch (err) {
-        reject(err)
-      }
-    })
-    req.on('error', reject)
-  })
-}
-
-function makeRunId() {
-  return `r_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-}
-
-// §7 A-1(2026-09-18 후속): extraFieldSightings 는 submit_plan 이 거부한 additionalProperties
-// 위반의 경로·이름·값(앞 300자) 기록이다(web/ai/tools/definitions.js 의 submit_plan 케이스가
-// ctx.extraFieldSightings 에 쌓는다). SSE `events` 와는 별도의 최상위 키로 넣는다 — FE 는 replay
-// 시 `.events` 만 읽으므로(AI_HANDOFF.md §3.1) 이 필드를 추가해도 FE 가 보는 이벤트 형태는
-// 그대로다. 순수 서버측 진단 기록.
-function saveRecording(phase, query, attachments, events, extraFieldSightings = []) {
-  try {
-    mkdirSync(RECORDINGS_DIR, { recursive: true })
-    const ts = new Date().toISOString().replace(/[:.]/g, '-')
-    const path = join(RECORDINGS_DIR, `${phase}-${ts}.json`)
-    const payload = {
-      v: 1,
-      phase,
-      query,
-      model: 'claude-opus-5',
-      recorded_at: new Date().toISOString(),
-      request: { query, attachments },
-      events,
-      ...(extraFieldSightings.length ? { diagnostics: { extra_field_sightings: extraFieldSightings } } : {}),
-    }
-    writeFileSync(path, JSON.stringify(payload, null, 1))
-  } catch (err) {
-    console.error('[jungcheck-ai] 녹화 저장 실패:', err)
-  }
-}
 
 export async function handlePlan(req, res, env) {
   // §7 [C] AI_FAKE_MODEL=1 이면 실제 키 없이도 뜬다(agent/loop.js 가 이 모드에서 Anthropic
@@ -107,26 +58,11 @@ export async function handlePlan(req, res, env) {
   // 끊겨야 하므로) 사용자에게 error 이벤트를 보낼지는 사유에 따라 다르다: 클라이언트가 이미
   // 끊었으면 보낼 곳이 없고, 시간 상한 초과면 보내야 한다(이미 나간 status·message_delta 는
   // 그대로 둔 채 error 로 끝낸다).
-  const controller = new AbortController()
-  let clientDisconnected = false
-  let timedOut = false
-
-  // §7 [C] 실측 확정(2026-09-18, AI_FAKE_MODEL 로 재현): `req`(IncomingMessage) 는 Readable
-  // 스트림이라 요청 본문을 다 읽으면(=이 함수 위쪽 readJsonBody 가 끝나는 시점) 'close' 가
-  // 거의 즉시(t=0ms) 발화한다 — 실제 클라이언트 연결 상태와 무관하게, 딱 한 번만. 그 뒤에
-  // req.on('close', ...) 를 붙이면(옛 코드가 그랬다) 이미 지나간 이벤트라 다시는 안 불린다 —
-  // 그래서 클라이언트가 몇 분 뒤에 진짜로 끊어도 서버는 절대 알아채지 못했다(360초 상한으로만
-  // 끝남, 실측: web/ai/recordings/plan-2026-09-18T03-18-{17,32}Z.json). `res`(ServerResponse) 는
-  // 응답을 우리가 계속 쓰는 동안은 안 끝난 상태이므로, 'close' 가 응답 완료 전에 발화하면 그건
-  // 진짜 연결 종료다 — `!res.writableEnded` 로 "우리가 먼저 끝낸 정상 종료"와 구분한다.
-  res.on('close', () => {
-    if (res.writableEnded) return // 정상적으로 end() 를 부른 뒤의 close — 끊긴 게 아니다.
-    clientDisconnected = true
-    controller.abort()
-  })
+  const { controller, isClientDisconnected } = wireAbortOnDisconnect(res)
 
   // 턴 시작 전 체크만으로는 상한을 못 지킨다 — 이미 시작된 턴(예: submit_plan 이 큰 Plan JSON 을
   // 쓰는 중)도 실제로 끊어야 한다. 그래서 전체 경과 시간 기준 타이머로 직접 abort() 한다.
+  let timedOut = false
   const timeoutTimer = setTimeout(() => {
     timedOut = true
     controller.abort()
@@ -144,6 +80,9 @@ export async function handlePlan(req, res, env) {
   const system = [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }]
   const messages = [{ role: 'user', content: userContent }]
 
+  const doSaveRecording = () =>
+    saveRecording({ phase: 'plan', query, request: { query, attachments }, events: recorded, extraFieldSightings: ctx.extraFieldSightings })
+
   let outcome
   try {
     outcome = await runAgent({
@@ -151,7 +90,7 @@ export async function handlePlan(req, res, env) {
       system,
       tools: PLAN_TOOL_DEFINITIONS,
       messages,
-      executeTool: (name, input, turnMeta) => executeTool(name, input, ctx, turnMeta),
+      executeTool: (name, input, turnMeta, toolUseId) => executeTool(name, input, ctx, turnMeta, toolUseId),
       emit,
       signal: controller.signal,
       maxTokens: PLAN_MAX_TOKENS,
@@ -163,17 +102,17 @@ export async function handlePlan(req, res, env) {
     clearTimeout(timeoutTimer)
     if (timedOut) {
       emit({ type: 'error', code: 'upstream', message: `처리 시간이 상한(${PLAN_TIME_LIMIT_MS / 1000}초)을 초과했습니다.`, retryable: true })
-    } else if (!clientDisconnected) {
+    } else if (!isClientDisconnected()) {
       emit({ type: 'error', code: 'upstream', message: err?.message ?? '알 수 없는 오류가 발생했습니다.', retryable: true })
     }
-    if (record) saveRecording('plan', query, attachments, recorded, ctx.extraFieldSightings)
+    if (record) doSaveRecording()
     end()
     return
   }
   clearTimeout(timeoutTimer)
-  if (fakeModel) console.error(`[jungcheck-ai][FAKE-DIAG] runAgent 반환 stopReason=${outcome.stopReason} t=${Date.now() - diagStart}ms clientDisconnected=${clientDisconnected}`)
+  if (fakeModel) console.error(`[jungcheck-ai][FAKE-DIAG] runAgent 반환 stopReason=${outcome.stopReason} t=${Date.now() - diagStart}ms clientDisconnected=${isClientDisconnected()}`)
 
-  if (clientDisconnected) {
+  if (isClientDisconnected()) {
     end()
     return
   }
@@ -181,7 +120,7 @@ export async function handlePlan(req, res, env) {
   if (timedOut) {
     // 이미 나간 status·message_delta 는 그대로 두고, error 로 스트림을 끝낸다.
     emit({ type: 'error', code: 'upstream', message: `처리 시간이 상한(${PLAN_TIME_LIMIT_MS / 1000}초)을 초과했습니다.`, retryable: true })
-    if (record) saveRecording('plan', query, attachments, recorded, ctx.extraFieldSightings)
+    if (record) doSaveRecording()
     end()
     return
   }
@@ -215,6 +154,6 @@ export async function handlePlan(req, res, env) {
       emit({ type: 'error', code: 'upstream', message: `알 수 없는 종료 상태: ${outcome.stopReason}`, retryable: true })
   }
 
-  if (record) saveRecording('plan', query, attachments, recorded, ctx.extraFieldSightings)
+  if (record) doSaveRecording()
   end()
 }

@@ -214,7 +214,7 @@
       "meaning": "기준일 직전 3년간 폐업한 건수",
       "unit": "개",
       "null_meaning": "없음",
-      "caution": "axis2_value 분자 성분(순증의 폐업 쪽)이자 취약 정의 V2(폐업률=closed_3y/store_cnt_food 상위 25%)의 분자. 좌표 결측 편향이 가장 작다(0.99%) — 이래서 3년 창을 채택했다(전체기간·5년 대신). ⚠️ 이 필드로 새 비율 축(예: 폐업 압력)을 만들 때 분모를 store_cnt로 쓰면 Axis 2의 원래 정의(분모 store_cnt_food, 음식 업종만)와 업종 범위가 달라진다 — store_cnt_food는 이 세 웹 데이터 파일 어디에도 없어(axis2_value 항목 참고) 새 축에서 그대로 재현할 수 없다. 이 축을 \"Axis 2가 상쇄한 폐업 성분을 분해한 것\"으로 소개하려면 분모가 다르다는 것을 caveat로 명시하거나, 그 소개 자체를 쓰지 않는다.",
+      "caution": "axis2_value 분자 성분(순증의 폐업 쪽)이자 취약 정의 V2(폐업률=closed_3y/store_cnt_food 상위 25%)의 분자. 좌표 결측 편향이 가장 작다(0.99%) — 이래서 3년 창을 채택했다(전체기간·5년 대신). ⚠️ 이 필드로 새 비율 축(예: 폐업 압력)을 만들 때 분모를 store_cnt로 쓰면 Axis 2의 원래 정의(분모 store_cnt_food, 음식 업종만)와 업종 범위가 달라진다 — store_cnt_food는 이 세 웹 데이터 파일 어디에도 없어(axis2_value 항목 참고) 새 축에서 그대로 재현할 수 없다. store_cnt로 대체해 \"Axis 2가 상쇄한 폐업 성분을 분해한 것\"으로 소개하지 않는다 — 분모를 못 맞추면 이 분해 축 자체를 만들지 않는다.",
       "source": "docs/DATA_INVENTORY.md C-20; docs/TYPOLOGY.md §5.1; docs/ALLOCATION.md §3.1"
     },
     "permit_age_median": {

@@ -33,6 +33,7 @@ import { buildMap } from './build_map.js'
 import { buildTable } from './build_table.js'
 import { submitPlan } from './submit_plan.js'
 import { submitReport } from './submit_report.js'
+import { validateArtifact } from './validate_artifact.js'
 
 const NULLABLE_STRING = { type: ['string', 'null'] }
 const NULLABLE_STRING_ARRAY = { type: ['array', 'null'], items: { type: 'string' } }
@@ -389,6 +390,13 @@ const PLAN_PHASE_TOOL_NAMES = [
   'aggregate_grids', 'compute_axis', 'submit_plan',
 ]
 
+// §7 도구 표: get_data_inventory·get_data_limitations·submit_plan 은 plan 전용이라 뺀다.
+// get_field_catalog·aggregate_grids·compute_axis 는 plan·execute 겸용이라 양쪽에 다 있다.
+const EXECUTE_PHASE_TOOL_NAMES = [
+  'get_field_catalog', 'aggregate_grids', 'compute_axis',
+  'build_chart', 'build_map', 'build_table', 'submit_report',
+]
+
 // 마지막 도구 정의에 cache_control 을 붙여 tools 배열 전체가 프롬프트 캐시에 잡히게 한다
 // (§10.1 "요청마다 바이트가 같게" + Anthropic 캐시 브레이크포인트 규칙).
 function withCacheControl(names) {
@@ -399,6 +407,7 @@ function withCacheControl(names) {
 }
 
 export const PLAN_TOOL_DEFINITIONS = withCacheControl(PLAN_PHASE_TOOL_NAMES)
+export const EXECUTE_TOOL_DEFINITIONS = withCacheControl(EXECUTE_PHASE_TOOL_NAMES)
 
 // ---------- status 라벨 (§4.3) ----------
 
@@ -470,7 +479,32 @@ function logSubmitPlanStructureFailure(input, turnMeta) {
   }
 }
 
-export function executeTool(name, input, ctx, turnMeta) {
+// §1(execute) artifact id 생성: build_chart/build_map/build_table 의 입력 스키마에는 id 필드가
+// 없다(§7 표 참고) — plan.deliverables[] 의 id 와 기계적으로 연결할 방법이 계약에 없다(모델이
+// 어느 deliverable 에 대응하는 호출인지 알려주지 않는다). fixture(`web/src/ai/fixtures/
+// execute.representative.json`)의 `chart_rate`·`table_candidates` 같은 이름은 사람이 고른
+// 의미 있는 슬러그로 보이고, 지금 도구 입력에서 기계적으로 재현할 수 없다 — 그래서 각 tool_use
+// 호출의 고유 id(Claude 가 보장하는 값)를 붙여 **항상 유일하고 그 호출로 추적 가능한** id 를
+// 쓴다. compute_axis 만 예외 — AxisSpec.id 가 이미 plan.axes[]/new_assets[] 와 자연히 일치하는
+// 안정적 식별자라 그대로 쓴다(아래 compute_axis case).
+function makeArtifactId(kind, toolUseId) {
+  return `${kind}_${toolUseId ?? Math.random().toString(36).slice(2, 10)}`
+}
+
+// artifact.schema.json 으로 검증한 뒤 ctx.artifacts 에 쌓고, execute 실행 중(ctx.emit 이 있을
+// 때)이면 `artifact` SSE 이벤트로도 낸다. plan 단계의 compute_axis 미리보기(ctx.emit 없음)는
+// 이 함수를 타지 않는다 — plan 은 결과물을 만들지 않는다(§10.4).
+function emitArtifact(ctx, artifact) {
+  // JSON 왕복으로 undefined 값 키를 지운다(예: build_chart 가 series 없이 만들면
+  // {series: undefined} 키가 그대로 남는데, 실제 SSE 전송(JSON.stringify)에서는 사라질
+  // 값이다 — 검증도 실제로 나갈 모양 그대로 해야 한다).
+  const normalized = JSON.parse(JSON.stringify(artifact))
+  validateArtifact(normalized)
+  ctx.artifacts?.push(normalized)
+  ctx.emit?.({ type: 'artifact', artifact: normalized })
+}
+
+export function executeTool(name, input, ctx, turnMeta, toolUseId) {
   switch (name) {
     case 'get_data_inventory': {
       const out = getDataInventory(input, { savedAssets: ctx.savedAssets })
@@ -509,6 +543,38 @@ export function executeTool(name, input, ctx, turnMeta) {
     case 'compute_axis': {
       const out = computeAxis(input)
       ctx.axisValues?.set(input.id, { values: out.artifact.values })
+      // plan 단계 미리보기(§10.4 "plan 에서는 compute_axis 미리보기만 허용, artifact 는 안 만듦")
+      // 는 ctx.emit 이 없다 — execute 실행 중일 때만 kind:"axis" artifact 를 조립해 낸다(§6
+      // "compute_axis로 만든 축은 반드시 kind:axis artifact로 한 번 보내 정의·분포·결측을
+      // 확인할 수 있게 한다"). formula_display·null_rule·save 는 AxisSpec 에 없는 필드라 — 같은
+      // id 로 이미 승인된 plan.axes[]/plan.new_assets[] 에서 찾아 채운다(ctx.plan, execute 라우트가
+      // 채워 넣는다). format(percent|number)은 계약에 규칙이 없어 op 로 추정한다(ratio·growth_rate
+      // → percent, difference → number) — 실측 후 규칙이 다르면 여기만 고치면 된다.
+      if (ctx.emit) {
+        const axisPlan = ctx.plan?.axes?.find((a) => a.id === input.id)
+        const newAsset = ctx.plan?.new_assets?.find((a) => a.id === input.id)
+        if (!newAsset) {
+          throw new Error(`compute_axis: plan.new_assets 에 id="${input.id}" 가 없어 save 정보를 채울 수 없음(§6 axis artifact 의 save 는 필수)`)
+        }
+        const artifact = {
+          schema_version: 'artifact.v1',
+          id: input.id,
+          kind: 'axis',
+          title: axisPlan?.name ?? input.name,
+          spec: input,
+          formula_display: axisPlan?.formula_display ?? input.name,
+          null_rule: axisPlan?.null_rule ?? '입력 결측 또는 분모 0 이면 null',
+          format: input.op === 'difference' ? 'number' : 'percent',
+          // §6 axis artifact 의 stats 는 {n, n_null, null_reasons, quantiles} 뿐이다 —
+          // compute_axis 의 result 에 있는 axis_id 는 artifact 쪽 스키마엔 없다(artifact 자체의
+          // 최상위 id 가 이미 축 id 다), 그대로 스프레드하면 안 된다.
+          stats: { n: out.result.n, n_null: out.result.n_null, null_reasons: out.result.null_reasons, quantiles: out.result.quantiles },
+          values: out.artifact.values,
+          notes: [],
+          save: { asset_id: newAsset.id, kind: newAsset.kind, name: newAsset.name, description: newAsset.description },
+        }
+        emitArtifact(ctx, artifact)
+      }
       return {
         content: JSON.stringify(out.result),
         detail: `값 있음 ${out.result.n} · 값 없음 ${out.result.n_null}격자`,
@@ -517,18 +583,26 @@ export function executeTool(name, input, ctx, turnMeta) {
     }
     case 'build_chart': {
       const out = buildChart(input, ctx)
-      ctx.artifacts?.push(out.artifact)
+      // build_chart.js 는 source.call_id 를 모른다(그 모듈은 tool_use.id 를 안 받는다) —
+      // 여기서 채운다. §6 source: {tool, call_id, input} 의 call_id 필수.
+      const artifact = {
+        schema_version: 'artifact.v1', id: makeArtifactId('chart', toolUseId), kind: 'chart', ...out.artifact,
+        source: { ...out.artifact.source, call_id: toolUseId },
+      }
+      emitArtifact(ctx, artifact)
       return { content: JSON.stringify(out.result), detail: `데이터 포인트 ${out.result.n_points}개`, state: 'done' }
     }
     case 'build_map': {
       const out = buildMap(input, ctx)
-      ctx.artifacts?.push(out.artifact)
+      const artifact = { schema_version: 'artifact.v1', id: makeArtifactId('map', toolUseId), kind: 'map', ...out.artifact }
+      emitArtifact(ctx, artifact)
       const layerDetail = input.layer?.type === 'builtin' ? `레이어: ${input.layer.id}` : '축 레이어 준비'
       return { content: JSON.stringify(out.result), detail: layerDetail, state: 'done' }
     }
     case 'build_table': {
       const out = buildTable(input, ctx)
-      ctx.artifacts?.push(out.artifact)
+      const artifact = { schema_version: 'artifact.v1', id: makeArtifactId('table', toolUseId), kind: 'table', ...out.artifact }
+      emitArtifact(ctx, artifact)
       const warnCount = out.result.warnings?.length ?? 0
       return {
         content: JSON.stringify(out.result),
@@ -606,14 +680,29 @@ export function executeTool(name, input, ctx, turnMeta) {
       if (!out.ok) {
         return { content: JSON.stringify(out), detail: `보고서 형식 오류 ${out.errors.length}건`, state: 'error' }
       }
-      ctx.artifacts?.push({ schema_version: 'artifact.v1', id: 'report', kind: 'report', title: input.title, markdown: input.markdown, facts: input.facts })
-      return {
+      const artifact = { schema_version: 'artifact.v1', id: 'report', kind: 'report', title: input.title, markdown: input.markdown, facts: input.facts }
+      emitArtifact(ctx, artifact)
+      const result = {
         content: JSON.stringify({ ok: true }),
-        detail: out.warnings.length ? `보고서 완료 · 수치 확인 경고 ${out.warnings.length}건` : '보고서 완료',
-        state: out.warnings.length ? 'warn' : 'done',
+        detail: '보고서 완료',
+        state: 'done',
         terminate: true,
         payload: { ok: true },
       }
+      // §6 "보고서 수치 대조": submit_report 자신의 status 줄을 done→warn 으로 되돌리지 않고
+      // 새 step(id: "<submit_report 의 tool_use id>_facts")으로 낸다 — 도구 자체는 실제로
+      // 성공했고, 실패한 것은 그 위의 내용 검사이기 때문이다(문제없으면 이 줄 자체를 안 낸다).
+      // extraStatus 는 loop.js 가 읽는 일반 메커니즘이다(§10.3 주석 참고) — submit_report 전용
+      // 분기를 loop.js 에 심지 않기 위해서다.
+      if (out.warnings.length) {
+        result.extraStatus = {
+          suffix: '_facts',
+          label: '보고서 수치 대조',
+          state: 'warn',
+          detail: `근거 수치에 없는 숫자 ${out.warnings.length}개`,
+        }
+      }
+      return result
     }
     default:
       throw new Error(`알 수 없는 도구: ${name}`)

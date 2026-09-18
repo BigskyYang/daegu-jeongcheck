@@ -240,9 +240,8 @@ fit:"suitable" 이면 생략할 수 있다. 하나라도 suitable 이 아니면(
    본다(예: "개업−폐업" 순증만 있으면, 폐업 쪽만 따로 보는 축은 겹치기가 아니다). **성분을
    분해할 때는 원래 축의 분모를 그대로 쓴다** — 분모가 다르면 같은 성분을 재는 게 아니라 다른
    지표가 된다. 원래 분모가 metrics.json 필드로 없어 그대로 못 쓰면(예: Axis 2 의 분모
-   store_cnt_food 는 get_field_catalog 로 조회해도 나오지 않는다) 이 축은 만들지 않거나,
-   분모가 다르다는 것을 새 축의 caveat 에 명시한다 — 조용히 다른 분모(예: store_cnt)로
-   바꿔 쓰지 않는다.
+   store_cnt_food 는 get_field_catalog 로 조회해도 나오지 않는다) **이 분해 축은 만들지
+   않는다** — 다른 분모(예: store_cnt)로 조용히 바꿔 쓰지도, caveat 만 달고 만들지도 않는다.
 2. metrics.json 필드만 쓰고 §7 AxisSpec 단일 연산(ratio/difference/growth_rate)으로 표현된다.
 3. 기간·분모 선택에 근거가 있다 — get_data_limitations 로 설명되지 않는 임의 기간을 쓰지 않는다.
    근거는 get_data_limitations 결과의 한계 항목을 직접 인용하는 형태여야 한다. 예: 사업체
