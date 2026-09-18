@@ -202,6 +202,28 @@ test('submit_report: facts 필드가 없으면 구조 오류로 거부한다', (
   assert.ok(errors.length > 0)
 })
 
+// [1](2026-09-19) live execute 2차 시도(2026-09-18)에서 받은 실제 보고서를 고정 픽스처로
+// 저장해 회귀 테스트로 쓴다. 원래 21개가 걸렸는데(§6 정규식 휴리스틱이 세 가지 원인 — 분위수
+// 라벨 오인·구조 상수 오인·서식 차이 — 로 부풀려짐), 그 세 가지를 구현으로 고치고 나니 9개만
+// 남는다: 압박 등급 세부 항목 하나("121" — 0%p 구간의 "등급 0" 서브 카운트, facts 에 없음)·
+// "84"(전체 미관측 수, facts 에 없음)·사업체·종사자 증가율의 p25/p75 값 4개(중위값만
+// facts 에 있고 p25/p75 는 애초에 fact 로 안 남겼다)·행정동 설명 문단의 서술적 수치 3개
+// ("각 2격자"·"1~2개"·임계값 민감도 시나리오의 "10%"). 전부 모델 쪽 판단 문제(facts 를 더
+// 촘촘히 남기거나, 서술적 수치를 줄이거나)라 이 테스트는 "정확히 이 9개가 남는다"만 고정하고
+// 그 자체를 옳다고 판단하지 않는다.
+test('submit_report: live execute 2차 보고서 픽스처 — 구조 상수·분위수 라벨·서식 차이 제외 후 정확히 9개만 남는다', () => {
+  const schemaPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'report.live-0918-execute.json')
+  const fixture = JSON.parse(readFileSync(schemaPath, 'utf-8'))
+  const { ok, unmatchedCount, warnings } = submitReport(fixture)
+  assert.equal(ok, true)
+  assert.equal(unmatchedCount, 9, `unmatchedCount 가 9 여야 한다 (받은 경고: ${warnings.join('; ')})`)
+  const remaining = new Set(warnings[0].split(': ')[1].split(', '))
+  assert.deepEqual(
+    remaining,
+    new Set(['121', '2', '84', '1', '11.7', '6.7', '12.4', '9.8', '10']),
+  )
+})
+
 // ---------------------------------------------------------------------------
 // submit_plan 의 input_schema(definitions.js, Claude 가 실제로 보는 계약)와
 // schema/plan.schema.json(submit_plan.js 가 실제로 검증하는 계약)이 어긋나지 않는지 자동 확인.
