@@ -620,6 +620,16 @@ null_meaning, caution, source` 만 갖고 있고, `meaning`은 라벨이 아니�
 `formula_display`에 원본 필드명이 그대로 나오는 것은 지금 있는 자료로는 자연스러운 결과다 —
 한글 라벨을 쓰려면 모델이 `meaning`에서 직접 줄여 써야 한다.
 
+**2026-09-19 재확인(더 강한 근거) — execute 구현하며 확인**: 문서에 "모델이 쓴다"는 명시적
+문장은 끝내 없었지만, **스키마 구조 자체가 서버·FE 유도를 구조적으로 불가능하게 만든다**는
+근거를 찾았다. `AxisPlan.spec`은 `status:"new"`일 때만 필수고 `status:"existing"`인 축(기존
+4축)엔 아예 없다 — 그런데도 `formula_display`는 **모든 축에 필수**다. 실제로 녹화 plan 의
+`axis4`(`status:"existing"`)는 `spec` 없이 `formula_display: "격자 내 개별공시지가 필지
+중앙값(원/㎡)"`을 갖고 있다 — `AxisSpec`(op/a/b) 으로는 표현조차 안 되는 순수 서술문이다.
+`spec`이 없는 축에서도 `formula_display`가 나온다는 것 자체가, 이 필드가 `spec`에서 기계적으로
+유도되는 게 아니라 모델이 직접 쓴다는 확정적 증거다. execute artifact 조립(§⑲②)도 이 결론을
+그대로 따른다 — 서버가 재포맷하지 않고 plan 에 이미 있는 문자열을 그대로 가져다 쓴다.
+
 ### ⑰ 녹화 plan 의 "군위군 기준선 확인 필요" (확인만, 2026-09-19)
 
 `plan.data_needs[0]`(`dn_tier`, "압박 등급... 우선순위를 가른다")의 `warnings[]`에 실려 있고,
@@ -633,6 +643,114 @@ null_meaning, caution, source` 만 갖고 있고, `meaning`은 라벨이 아니�
 지금 화면에 나가는 `rate_c`/`tier`/`budget_c_krw` 는 군위군 여부와 무관하게 이미 확정된 값이고,
 이 caution 은 "그 확정값이 완전한 정책 근거를 갖췄는지"에 대한 미해결 질문이지 "숫자가 달라질 수
 있다"는 경고가 아니다 — 모델이 `caution`(아니라 `high`)으로 매긴 것도 이 판단과 일치한다.
+
+### ⑱ 보조 축 조건 1 단일화 + `web/public/ai-recordings/` gitignore (2026-09-19)
+
+§7⑭에서 "만들지 않거나 caveat 에 명시"로 남겨뒀던 두 선택지가 실행마다 결과를 다르게 만든다는
+지적에 따라 **"분모를 못 맞추면 만들지 않는다"로 단일화**했다(`systemPrompt.js` 조건 1,
+`data_catalog.json`의 `permit_closed_3y` caution 도 같은 문구로 정정). caveat 를 달고 만드는
+선택지는 지웠다.
+
+`web/public/ai-recordings/`(FE 담당이 replay 확인용으로 로컬에 띄운 것)를 루트 `.gitignore`에
+추가했다 — `web/.gitignore`의 `ai/recordings/`(원본 녹화)와는 다른 디렉터리라 별도로 추가가
+필요했다.
+
+### ⑲ execute(4단계) ①②③④ 구현 완료 (2026-09-19)
+
+`docs/AI_HANDOFF.md` §4.1·§6·§7·§10.4 를 다시 읽고 순서대로 구현했다. **라이브 API·실
+`/api/ai/*` 호출은 전혀 없이** 진행했다 — `AI_FAKE_MODEL` 스크립트 스텁 + 실제 네트워크 소켓
+없는 fake req/res(`ai/tests/_http_mocks.js`)로만 검증했다.
+
+**① `routes/execute.js` + `/api/ai/execute` 등록 + execute 전용 도구 목록 + §10.4 실행 차단**
+- `web/ai/routes/_shared.js`(신규)로 `readJsonBody`·`makeRunId`·`saveRecording`·
+  `wireAbortOnDisconnect`(§7[C]의 `res.on('close')` 배선)를 뽑아 `plan.js`·`execute.js` 둘 다
+  이걸 쓴다 — 복사하지 않았다. `plan.js`는 동작 변경 없는 리팩터(§⑧에서 고친 abort 배선을
+  그대로 재사용하게 됨).
+- `EXECUTE_TOOL_DEFINITIONS`(신규): `get_field_catalog`·`aggregate_grids`·`compute_axis`·
+  `build_chart`·`build_map`·`build_table`·`submit_report` — §7 표에서 plan 전용인
+  `get_data_inventory`·`get_data_limitations`·`submit_plan`만 뺐다.
+- §4.1 "서버는 plan 을 다시 스키마 검증한다"는 `submit_plan.js`의 `submitPlan()`을 그대로
+  재사용했다(새로 안 짬) — 검증 실패 시 `error(code:"validation", retryable:false)`.
+- §10.4 `decisions` 검증(모르는 `need_id`·허용 안 된 값 → validation 오류, 빠진 키는
+  `default_decision`으로 보정)과 **실행 차단**(`fit==="unavailable"`인 need 가 `exclude`되면
+  모델 호출 전에 즉시 `error`)을 구현 — 둘 다 `runAgent` 호출보다 먼저라 API 비용이 안 나간다.
+  차단 메시지는 실제로 막힌 need 의 이름을 넣어 일반화했다(아래 모호점 참고).
+
+**② artifact 조립·검증·방출** — 이전에 없던 진짜 빈 구멍이었다: `executeTool`의
+`build_chart`/`build_map`/`build_table` 케이스는 `ctx.artifacts`에 쌓기만 하고 **아무도
+`artifact` SSE 이벤트를 emit 하지 않았다**(§7⑮에서 이미 지적한 gap). 이번에 고쳤다:
+- `web/ai/schema/artifact.schema.json`(신규) — §6 `Artifact` 타입 5종(report/chart/map/table/
+  axis)의 JSON Schema. `web/ai/tools/validate_artifact.js`(신규)가 이걸로 검증한다.
+- 검증 실패는 **재제출 대상이 아니라 서버 버그**로 취급해 바로 던진다(artifact 는 모델이 아니라
+  서버가 만든다, §6). 실제로 개발 중 두 개의 진짜 버그를 이 방식으로 바로 잡았다: `compute_axis`
+  의 `stats`에 artifact 스키마에 없는 `axis_id`가 새고 있었고, `build_chart`의 `source.call_id`가
+  통째로 비어 있었다(§6 필수 필드인데 `build_chart.js` 자체는 `tool_use.id`를 모른다 — dispatcher
+  가 채워야 했다).
+- `compute_axis`(execute 모드)는 `AxisSpec.id`를 그대로 artifact id 로 쓴다(`plan.axes[]`/
+  `plan.new_assets[]`와 자연히 일치). `formula_display`·`null_rule`·`save`는 `AxisSpec` 자체엔
+  없는 필드라, 같은 id 로 **이미 승인된 plan**(`ctx.plan`, execute 라우트가 채워 넣는다)에서
+  찾아 채운다.
+- `emitArtifact()`가 emit 직전에 `JSON.parse(JSON.stringify(artifact))`로 한 번 왕복시킨다 —
+  `build_chart`가 `series` 없이 만들면 `{series: undefined}` 키가 남는데, 실제 전송(SSE
+  `JSON.stringify`)에서는 사라질 값이라 검증도 실제로 나갈 모양 그대로 해야 했다.
+
+**③ `submit_report` + §6 수치 대조 별도 step** — `submit_report.js`는 이미 `warnings`(facts 에
+없는 숫자)를 돌려주고 있었지만, 그 파일 자신의 주석이 "이걸 어느 step 에 붙일지는 호출부(아직
+구현 전)가 정할 문제"라고 명시해둔 상태였다(§7⑮). `outcome.extraStatus`라는 일반 메커니즘을
+추가했다(`{suffix, label, state, detail}`) — `loop.js`가 이걸 보면 `${tool_use.id}${suffix}`
+id 로 별도 status 를 낸다. `submit_report` 전용 분기를 `loop.js`에 심지 않고, 다른 도구도 같은
+방식을 쓸 수 있게 일반화했다. 문제없으면 `extraStatus`를 안 채우므로 자동으로 침묵한다.
+
+**④ 통합 테스트** — `web/ai/tests/routes_execute_integration.test.js`(신규). 2026-09-18 live 로
+받은 실제 승인 계획(`plan-2026-09-18T07-18-06-180Z.json`)을 그대로 읽어, `plan.deliverables`
+6개(표 2·차트 1·지도 1·보조 축 3종·보고서 1)를 정확히 만드는 4턴짜리 스크립트를
+`createScriptedFakeClient`로 짜서 `handleExecute()` 전체(라우트 → `runAgent` → 실제 도구 구현)를
+끝까지 돌렸다 — 통과. artifact 8개(표 2+차트 1+지도 1+**축 3개**(§5.2 "deliverable 과 artifact
+가 여기서만 1:N")+보고서 1), `message_delta` 1개(제출 턴에서만, §1 규칙이 execute 에도 그대로
+적용됨 — `loop.js` 공용이라 당연하지만 실제로 확인함), 수치 대조 통과(침묵) 까지 전부 확인했다.
+
+**plan 쪽에서 이미 해결한 것들이 execute 에도 그대로 적용되는지 확인**(재사용 여부):
+| 항목 | 재사용 여부 |
+|---|---|
+| abort = `res.on('close')`(§⑧) | ✅ `routes/_shared.js`의 `wireAbortOnDisconnect` 공용 |
+| 제출 턴 텍스트만 emit(§③, §7⑩) | ✅ `loop.js`가 phase 를 모르므로 자동으로 적용됨(위 통합 테스트로 확인) |
+| `max_tokens` 절단 디스패치 전 분기(§7⑦) | ✅ `loop.js` 공용 로직, execute 도 그대로 받음 |
+| `rejectedFieldPreview` 로깅(§7⑥) | submit_plan 전용이라 execute 에는 해당 없음(execute 에 재제출 루프가 있는 도구는 없다) |
+
+**계약이 모호해서 임의로 정한 것들(보고)**:
+1. **execute 시간 상한** — §10.4 "4단계 실측 후 정한다"만 있고 실측이 없다(이번 세션도 라이브
+   금지). `EXECUTE_TIME_LIMIT_MS = 600_000`(10분, plan 의 360초보다 넉넉히)으로 잠정치를 뒀다 —
+   plan 보다 도구 호출이 많을 것으로 예상해서다. **다음 라이브 실행에서 실측 후 갱신할 것.**
+2. **execute `max_tokens`** — 같은 이유로 실측이 없다. plan 과 같은 `32,000`을 잠정치로 뒀다.
+3. **"승인 안 된 plan" 차단** — 지시 문구에 있었지만 §4.1·§10.4 어디에도 "승인 여부"를 나타내는
+   필드가 요청 스키마(`{plan, decisions, record}`)에 없다. 승인은 FE 화면에서 사용자가 누른
+   뒤에만 이 엔드포인트가 호출되는 것으로 전제돼 있는 것으로 읽었다 — 그래서 별도의 "승인됨"
+   플래그 검사는 만들지 않았고, 대신 §4.1 이 명시한 **plan 재검증**(스키마+의미 조건)만으로
+   "이 plan 이 유효한 계획인지"를 확인한다. 승인 자체를 서버가 확인해야 한다면 계약에 필드를
+   추가하는 논의가 먼저 필요하다.
+4. **차단 메시지 문구** — §10.4 "mock 과 같은 문구를 쓴다"의 예시가 유동인구(footfall) 시나리오
+   하나뿐이고, FE `client.js`의 `EXECUTE_BLOCKED_MESSAGE`도 시나리오별 맵(`{footfall: "..."}`)이라
+   범용 상수가 아니다. 다른 data_need 가 차단 사유일 때 "유동인구"를 그대로 쓰면 틀린 안내가
+   되므로, 같은 톤·구조를 유지하되 실제로 막힌 `need.need`를 넣어 일반화했다(대표 시나리오에서는
+   문서 예시와 사실상 같은 문장이 나온다).
+5. **artifact id (chart/map/table)** — `build_chart`/`build_map`/`build_table`의 입력 스키마에
+   id 필드가 없어(§7 표) 모델이 어느 `plan.deliverables[]`에 대응하는 호출인지 알려줄 방법이
+   계약에 없다. fixture(`chart_rate`, `table_candidates`)의 사람이 고른 슬러그는 지금 도구
+   입력으로 기계적으로 재현할 수 없어, `${kind}_${tool_use.id}`(항상 유일·그 호출로 추적 가능)를
+   썼다. **`compute_axis`만 예외** — `AxisSpec.id`가 이미 안정적 식별자라 그대로 썼다(모호하지
+   않음).
+6. **axis artifact 의 `format`** — §6에 "비율·변화율은 percent"라는 한 줄만 있고 정확한 규칙은
+   없다. `op:"difference"` → `number`, 나머지(`ratio`·`growth_rate`) → `percent`로 추정했다.
+7. **axis/chart/map artifact 의 `notes`** — 채우는 규칙이 계약에 없다(예: "값 없음 84격자 제외"
+   같은 해석 주의를 자동 생성하는 로직은 없음). 지금은 빈 배열 `[]`로 둔다 — 기존
+   `build_chart.js`/`build_map.js`도 이미 그랬다(새로 생긴 문제 아님, 손 안 댐).
+8. **execute 단계 모델에게 주는 초기 user 메시지 형식** — §4.1·§10.4 어디에도 정확한 문구가
+   없다. `"다음 승인된 계획을 실행하고 submit_report 로 마무리하세요.\n\n${JSON.stringify(plan)}"`
+   + `decisions`가 accept 가 아닌 need 목록을 직접 지었다 — 다음에 실측하면서 다듬을 여지가 크다.
+
+npm run test:ai **89개** 통과(기존 73 + 신규 16: `execute_artifacts.test.js` 9개,
+`routes_execute.test.js` 5개, `routes_execute_integration.test.js` 1개, 기타 +1). 실제
+`/api/ai/execute` 서버 호출은 하지 않았다(fake req/res + 스크립트 스텁으로만 검증).
 
 ---
 
