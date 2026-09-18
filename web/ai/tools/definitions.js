@@ -10,6 +10,18 @@
 //
 // strict 도구 호출은 모든 속성을 required 에 넣어야 한다(진짜 선택적 필드가 없다) — 그래서
 // "선택적" 필드는 type 에 "null" 을 추가해 표현한다(예: {"type":["string","null"]}).
+//
+// ⚠️ 이 "required + nullable" 관례는 strict:true 도구에만 해당한다(get_field_catalog·
+// aggregate_grids 등 — 이 파일 아래쪽에 남아 있는 NULLABLE_STRING·CLASS_ENUM·
+// AGGREGATE_FILTER_SCHEMA 류가 그 예). submit_plan 은 strict:false 라 이 제약이 없다 —
+// plan.schema.json 에서 진짜 선택적인 필드(DataNeed.substitute·data_request, AxisPlan.spec 등
+// TS 타입에 `?` 가 붙은 필드)는 여기서도 그냥 required 에서 빼고 값이 없으면 필드째 생략하게
+// 한다. required 로 남겨둔 채 null 을 허용하면, 모델이 "해당 없음"을 null 로 채워 보내고
+// (required 니까 뭐라도 넣어야 하고, 진짜 값이 없으니 null 이 자연스럽다), plan.schema.json 은
+// 애초에 그 필드가 없기를 기대하므로 "must be object" 로 거부한다 — 2026-09-17 인수 테스트에서
+// 실제로 겪은 실패 패턴이다(재제출에 매번 100~200초). 새 선택적 필드를 추가할 때 이 관례를
+// 그대로 베끼면 같은 버그가 재발한다 — ai/tests/submit_plan_and_report.test.js 의
+// "required+nullable 조합이 없다" 테스트가 이를 잡는다.
 
 import { getDataInventory } from './get_data_inventory.js'
 import { getFieldCatalog } from './get_field_catalog.js'
@@ -95,8 +107,10 @@ const WARNING_SCHEMA = {
   },
 }
 
+// plan.schema.json 의 DataRequest 와 동형(§5 DataNeed.data_request?: DataRequest — 진짜 선택적).
+// type 은 'object' 하나뿐이다 — null 은 안 되고, 필요 없으면 DataNeed 쪽에서 이 필드 자체를 뺀다.
 const DATA_REQUEST_SCHEMA = {
-  type: ['object', 'null'],
+  type: 'object',
   additionalProperties: false,
   required: ['data', 'granularity', 'enables', 'where_to_find'],
   properties: {
@@ -110,15 +124,20 @@ const DATA_REQUEST_SCHEMA = {
 const DATA_NEED_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['id', 'need', 'fit', 'sources', 'reason', 'substitute', 'data_request', 'warnings', 'decision_required', 'default_decision'],
+  // substitute·data_request 는 required 에 없다 — plan.schema.json §5 의 `?` 그대로, 값이 없으면
+  // null 로 채우지 말고 필드째 생략한다(위 파일 상단 주석 참고).
+  required: ['id', 'need', 'fit', 'sources', 'reason', 'warnings', 'decision_required', 'default_decision'],
   properties: {
     id: { type: 'string' },
     need: { type: 'string' },
-    fit: { enum: ['suitable', 'partial', 'substitute', 'unavailable'] },
+    fit: {
+      enum: ['suitable', 'partial', 'substitute', 'unavailable'],
+      description: 'suitable 이 아니면(partial/substitute/unavailable) 이 data_need 에 data_request 를 반드시 채운다(§5.1) — 비우면 검증 실패로 재제출해야 한다.',
+    },
     sources: { type: 'array', items: SOURCE_REF_SCHEMA },
     reason: { type: 'string' },
     substitute: {
-      type: ['object', 'null'], additionalProperties: false,
+      type: 'object', additionalProperties: false,
       required: ['label', 'sources', 'caveat'],
       properties: {
         label: { type: 'string' },
@@ -126,7 +145,10 @@ const DATA_NEED_SCHEMA = {
         caveat: { type: 'string' },
       },
     },
-    data_request: DATA_REQUEST_SCHEMA,
+    data_request: {
+      ...DATA_REQUEST_SCHEMA,
+      description: 'fit 이 suitable 이 아니면 필수(§5.1). "이런 데이터가 있으면 적합한 지표를 만들 수 있다"를 쓴다. fit:"suitable" 이면 이 필드 자체를 생략한다(null 로 채우지 않는다).',
+    },
     warnings: { type: 'array', items: WARNING_SCHEMA },
     decision_required: { type: 'boolean' },
     default_decision: { enum: ['accept', 'use_substitute', 'exclude'] },
@@ -136,14 +158,17 @@ const DATA_NEED_SCHEMA = {
 const AXIS_PLAN_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['id', 'name', 'status', 'role', 'formula_display', 'spec', 'null_rule'],
+  // spec 은 required 에 없다 — plan.schema.json §5 의 `spec?: AxisSpec`(status="existing" 이면
+  // 생략, "new" 면 필수— 이 조건부는 submit_plan.js 의 의미 검증이 강제한다. 여기 구조 스키마는
+  // "있어도 되고 없어도 된다"만 말한다).
+  required: ['id', 'name', 'status', 'role', 'formula_display', 'null_rule'],
   properties: {
     id: { type: 'string' },
     name: { type: 'string' },
     status: { enum: ['existing', 'new'] },
     role: { enum: ['priority_tier', 'within_type_sort', 'typology', 'descriptive'] },
     formula_display: { type: 'string' },
-    spec: { type: ['object', 'null'], ...AXIS_SPEC_SCHEMA },
+    spec: AXIS_SPEC_SCHEMA,
     null_rule: { type: 'string' },
   },
 }
@@ -311,7 +336,10 @@ export const TOOL_DEFINITIONS = {
   },
   submit_plan: {
     name: 'submit_plan',
-    description: 'plan 단계 마지막에 계획을 제출한다. 검증에 실패하면 오류를 돌려받아 다시 제출해야 한다.',
+    description: 'plan 단계 마지막에 계획을 제출한다. 검증에 실패하면 오류를 돌려받아 다시 제출해야 한다. ' +
+      '⚠️ data_needs[].fit 이 "suitable" 이 아닌 항목(partial/substitute/unavailable)은 반드시 ' +
+      'data_request 를 채워야 한다(§5.1) — 이걸 빠뜨리는 것이 재제출의 흔한 원인이다. 제출 전에 ' +
+      'data_needs 를 훑어 fit≠suitable 인데 data_request 가 없는 항목이 없는지 확인할 것.',
     // ⚠️ strict:false — §7 은 "모든 도구는 strict:true"라고 하지만, 실측(2026-09-16 live 1차
     // 실행)에서 Plan 전체를 strict 로 걸면 API 가 "The compiled grammar is too large" 400 을
     // 낸다(이 스키마 하나만 non-strict 로 바꾸면 해소됨 — 아래 재현 기록). 실제 구조 검증은
@@ -414,7 +442,28 @@ export function batchedDetail(name, count, errorCount) {
 // content 는 §7 "결과는 짧은 JSON 문자열로 돌려준다"를 그대로 지킨다 — 행 전체·격자 전체는
 // 절대 여기 담지 않는다(artifact 로만 간다).
 
-export function executeTool(name, input, ctx) {
+// §7 미결 ① 진단용 — submit_plan 의 구조 검증이 실패했을 때("plan 이 없음"·"(root) must be
+// object" 류) 원인을 좁히기 위해 찍는다. 가설 3개: 1) 모델이 plan 전체를 문자열로 감싸 보냄
+// (input.plan 이 string) 2) max_tokens 에 걸려 출력이 잘림(turnMeta.stopReason==="max_tokens")
+// 3) {plan:{...}} 래핑을 이해 못 함(input 최상위 키에 "plan" 이 없고 Plan 필드가 바로 옴).
+function logSubmitPlanStructureFailure(input, turnMeta) {
+  const plan = input?.plan
+  console.error('[jungcheck-ai] submit_plan 구조 검증 실패 진단:')
+  console.error(`  typeof input.plan = ${typeof plan}`)
+  console.error(`  Array.isArray(input.plan) = ${Array.isArray(plan)}`)
+  console.error(`  input 최상위 키 = ${JSON.stringify(Object.keys(input ?? {}))}`)
+  if (typeof plan === 'string') {
+    console.error(`  input.plan 앞 200자 = ${JSON.stringify(plan.slice(0, 200))}`)
+    console.error(`  input.plan 뒤 200자 = ${JSON.stringify(plan.slice(-200))}`)
+  }
+  console.error(`  turn.stop_reason = ${turnMeta?.stopReason ?? '(알 수 없음)'}`)
+  console.error(`  turn.output_tokens = ${turnMeta?.outputTokens ?? '(알 수 없음)'}`)
+  if (turnMeta?.stopReason === 'max_tokens') {
+    console.error('  ⚠️ max_tokens 에 걸려 출력이 잘렸을 가능성이 높음 — PLAN_MAX_TOKENS 상향 검토 대상')
+  }
+}
+
+export function executeTool(name, input, ctx, turnMeta) {
   switch (name) {
     case 'get_data_inventory': {
       const out = getDataInventory(input, { savedAssets: ctx.savedAssets })
@@ -473,13 +522,46 @@ export function executeTool(name, input, ctx) {
     case 'build_table': {
       const out = buildTable(input, ctx)
       ctx.artifacts?.push(out.artifact)
-      return { content: JSON.stringify(out.result), detail: `${out.result.n_rows}행`, state: 'done' }
+      const warnCount = out.result.warnings?.length ?? 0
+      return {
+        content: JSON.stringify(out.result),
+        detail: warnCount ? `${out.result.n_rows}행 · 반올림 후 0이 되는 열 ${warnCount}개` : `${out.result.n_rows}행`,
+        state: warnCount ? 'warn' : 'done',
+      }
     }
     case 'submit_plan': {
       // 최초 1회 + 재제출 최대 2회 = 총 3회까지 허용(§5, §10.4 "재제출시키거나(최대 2회)").
       const MAX_ATTEMPTS = 3
       ctx.submitPlanAttempts = (ctx.submitPlanAttempts ?? 0) + 1
-      const { ok, errors } = submitPlan(input)
+      const attempt = ctx.submitPlanAttempts
+
+      // "소요 시간" = 이 시도의 tool_use 가 도착하기까지 모델이 쓴 시간(생성+네트워크). 직전
+      // 체크포인트(런 시작, 또는 직전 시도의 처리 완료 시각)부터 지금까지를 잰다 — 두 체크포인트
+      // 사이에 모델 쪽 작업 말고는(직전 도구 실행은 거의 즉시 끝난다) 시간이 나갈 곳이 없다.
+      const now = Date.now()
+      const checkpoint = ctx.submitPlanLastCheckpoint ?? ctx.runStartedAt ?? now
+      const elapsedMs = now - checkpoint
+      ctx.submitPlanLastCheckpoint = now
+
+      const { ok, errors, rawErrors = [], source } = submitPlan(input)
+
+      // 개발용 로그 — SSE 로는 내보내지 않는다. 실패 원인(구조 vs 의미, 정확히 어느 필드)과
+      // 재작성에 걸린 시간을 모아야 §5 재제출 흐름을 튜닝할 수 있다.
+      if (ok) {
+        console.log(`[jungcheck-ai] submit_plan 시도 ${attempt}/${MAX_ATTEMPTS} 통과 (${elapsedMs}ms)`)
+      } else {
+        console.error(`[jungcheck-ai] submit_plan 시도 ${attempt}/${MAX_ATTEMPTS} 실패 (${elapsedMs}ms, ${source} 검증, 오류 ${rawErrors.length}건)`)
+        for (const e of rawErrors) {
+          console.error(`  instancePath=${e.instancePath} schemaPath=${e.schemaPath} message="${e.message}" params=${JSON.stringify(e.params)}`)
+        }
+        // source: "missing"(plan 자체가 없음/falsy) 또는 "structure"(ajv 구조 검증 실패, 예:
+        // "(root) must be object") 일 때만 — "semantic" 은 구조는 멀쩡하고 필드 관계만 틀린
+        // 것이라 아래 진단이 필요 없다.
+        if (source === 'missing' || source === 'structure') {
+          logSubmitPlanStructureFailure(input, turnMeta)
+        }
+      }
+
       if (ok) {
         return {
           content: JSON.stringify({ ok: true }),
@@ -490,8 +572,14 @@ export function executeTool(name, input, ctx) {
         }
       }
       const exhausted = ctx.submitPlanAttempts >= MAX_ATTEMPTS
+      // 재작성 시간(실측 ~200초)의 대부분은 이미 맞는 필드까지 처음부터 다시 쓰는 데 나간다.
+      // 어느 필드가 틀렸는지 사람이 읽을 문장으로 짚어준 다음, 그 필드만 고치라고 명시한다 —
+      // 전체를 다시 쓰라는 뜻으로 읽힐 문구(예: "계획을 다시 제출하라"는 지시)를 섞지 않는다.
+      const instruction = exhausted
+        ? undefined
+        : '전체 plan 을 처음부터 다시 쓰지 말 것. 위 errors 가 지적한 필드만 고치고, 나머지 필드는 방금 제출한 값 그대로 유지해 plan 객체 전체를 다시 제출하라.'
       return {
-        content: JSON.stringify({ ok: false, errors }),
+        content: JSON.stringify({ ok: false, errors, ...(instruction ? { instruction } : {}) }),
         detail: exhausted ? `검증 오류 ${errors.length}건 (재제출 한도 초과)` : `검증 오류 ${errors.length}건 — 수정 후 다시 제출 필요`,
         state: 'error',
         ...(exhausted ? { terminate: true, payload: { ok: false, errors } } : {}),

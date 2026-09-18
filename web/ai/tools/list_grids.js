@@ -15,11 +15,11 @@ function round4(value) {
   return typeof value === 'number' ? Math.round(value * 10000) / 10000 : value
 }
 
-function getValue(row, column, ctx) {
-  if (column in row) return round4(row[column] ?? null)
+function getRawValue(row, column, ctx) {
+  if (column in row) return row[column] ?? null
   // metrics.json 필드가 아니라 이번 run 에서 compute_axis 로 만든 축 id 일 수 있다(§7 columns 설명).
   const axisEntry = ctx.axisValues?.get(column)
-  if (axisEntry) return round4(axisEntry.values[row.grid_cd] ?? null)
+  if (axisEntry) return axisEntry.values[row.grid_cd] ?? null
   throw new Error(`알 수 없는 열: ${column} (metrics.json 필드도 아니고, 이번 run 에서 compute_axis 로 만든 축도 아님)`)
 }
 
@@ -42,9 +42,23 @@ export function listGrids(input, ctx = {}) {
   // 같은 구현(_shared.js)을 쓴다. 여기서만 따로 구현하면 두 도구의 population 해석이 갈릴 위험이 있다.
   const filtered = filterByPopulation(population).filter((row) => matchesFilter(row, filter))
 
+  // §7 "반올림 후 0이 되는 축은 막지 말고 경고만" — 판단은 모델이 한다. 여기서는 열마다
+  // (원값이 0이 아닌데 반올림하면 0이 되는 행 수 / 전체 유효값 수)만 센다. artifact 에 들어갈
+  // rows 는 그대로 반올림된 값이다 — 이 집계가 행 자체를 바꾸거나 걸러내지 않는다.
+  const roundingStats = new Map(columns.map((c) => [c, { n_nonnull: 0, n_rounded_to_zero: 0 }]))
+
   let rows = filtered.map((row) => {
     const out = {}
-    for (const col of columns) out[col] = getValue(row, col, ctx)
+    for (const col of columns) {
+      const raw = getRawValue(row, col, ctx)
+      const rounded = round4(raw)
+      out[col] = rounded
+      if (typeof raw === 'number') {
+        const stat = roundingStats.get(col)
+        stat.n_nonnull++
+        if (raw !== 0 && rounded === 0) stat.n_rounded_to_zero++
+      }
+    }
     return out
   })
 
@@ -62,5 +76,12 @@ export function listGrids(input, ctx = {}) {
   const effectiveLimit = typeof limit === 'number' ? Math.min(limit, HARD_LIMIT) : HARD_LIMIT
   rows = rows.slice(0, effectiveLimit)
 
-  return { rows, n_rows_used }
+  const warnings = []
+  for (const [column, stat] of roundingStats) {
+    if (stat.n_rounded_to_zero > 0) {
+      warnings.push({ column, n_rounded_to_zero: stat.n_rounded_to_zero, n_nonnull: stat.n_nonnull })
+    }
+  }
+
+  return { rows, n_rows_used, warnings }
 }

@@ -1,110 +1,163 @@
-// docs/AI_HANDOFF.md §7 submit_plan (plan 단계 마지막). §5 Plan 타입의 필수 필드만 구조 검증한다.
+// docs/AI_HANDOFF.md §7 submit_plan (plan 단계 마지막), §5 검증 규칙.
 //
-// 이것은 web/ai/schema/plan.schema.json (아직 작성되지 않음) 을 대신하는 임시 검증이 아니라,
-// 그 스키마가 생기기 전까지 쓸 가벼운 필드 존재·타입 검사다. ajv 기반 완전한 JSON Schema 검증으로
-// 나중에 교체해도 이 함수의 반환 모양({ok, errors})은 그대로 맞는다.
+// 검증은 두 단계다:
+// 1. 구조 검증 — web/ai/schema/plan.schema.json 전체를 ajv 로 검증한다. sources[]·substitute·
+//    axes[].spec(AxisSpec 의 op/a.fields/b.fields)·out_of_scope[]·execution_steps[]·new_assets[]
+//    까지 항목 형태를 전부 본다. 서버 쪽 검증이라 Claude 의 strict 도구 호출과 달리 문법 크기
+//    제한을 받지 않는다(submit_plan 자체가 strict:false 인 이유는 web/ai/tools/definitions.js
+//    상단 주석 참고).
+// 2. 의미 검증 — 스키마로 표현은 되지만(실제로 plan.schema.json 의 allOf 에도 있다) 여기서는
+//    일부러 스키마가 아니라 손으로 짠다: data_request 필수 조건처럼 "왜 필요한지"를 에러 메시지에
+//    직접 담아야 모델이 재제출 시 정확히 뭘 고칠지 알 수 있다. ajv 의 if/then 위반 메시지는
+//    이런 맥락을 못 담는다. 그래서 구조 검증에 쓰는 스키마에서는 allOf(의미 조건)를 지우고
+//    ajv 에 넘긴다 — 같은 문제를 두 군데서 다른 말로 보고하는 걸 피하기 위해서다.
+//
 // 실패해도 예외를 던지지 않는다 — §10.4 "실패하면 모델에 오류를 돌려 재제출시킨다"를 서버가
 // 판단하려면 오류 목록이 그대로 필요하다.
 
-const FIT_VALUES = new Set(['suitable', 'partial', 'substitute', 'unavailable'])
-const DECISION_VALUES = new Set(['accept', 'use_substitute', 'exclude'])
-const AXIS_STATUS = new Set(['existing', 'new'])
-const AXIS_ROLE = new Set(['priority_tier', 'within_type_sort', 'typology', 'descriptive'])
-const DELIVERABLE_KIND = new Set(['report', 'chart', 'map', 'table', 'axis'])
-const WARNING_LEVEL = new Set(['info', 'caution', 'high'])
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+import Ajv from 'ajv'
 
-const isString = (v) => typeof v === 'string'
-const isArray = (v) => Array.isArray(v)
-const isBool = (v) => typeof v === 'boolean'
+const SCHEMA_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'schema', 'plan.schema.json')
 
-function checkWarnings(warnings, path, errors) {
-  if (!isArray(warnings)) {
-    errors.push(`${path}.warnings 는 배열이어야 함`)
-    return
+// plan.schema.json 의 allOf(의미 조건)를 재귀적으로 제거해 순수 구조 스키마만 남긴다.
+function stripAllOf(node) {
+  if (Array.isArray(node)) return node.map(stripAllOf)
+  if (node && typeof node === 'object') {
+    const out = {}
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'allOf') continue
+      out[key] = stripAllOf(value)
+    }
+    return out
   }
-  warnings.forEach((w, i) => {
-    if (!WARNING_LEVEL.has(w?.level)) errors.push(`${path}.warnings[${i}].level 값이 올바르지 않음: ${w?.level}`)
-    if (!isString(w?.text)) errors.push(`${path}.warnings[${i}].text 는 문자열이어야 함`)
-    if (!isString(w?.evidence)) errors.push(`${path}.warnings[${i}].evidence 는 문자열이어야 함 ("확인 필요" 허용)`)
-  })
+  return node
 }
 
-function checkDataNeed(need, i, errors) {
-  const path = `data_needs[${i}]`
-  if (!isString(need?.id)) errors.push(`${path}.id 가 없음`)
-  if (!isString(need?.need)) errors.push(`${path}.need 가 없음`)
-  if (!FIT_VALUES.has(need?.fit)) errors.push(`${path}.fit 값이 올바르지 않음: ${need?.fit}`)
-  if (!isArray(need?.sources)) errors.push(`${path}.sources 는 배열이어야 함`)
-  if (!isString(need?.reason)) errors.push(`${path}.reason 이 없음`)
-  checkWarnings(need?.warnings, path, errors)
-  if (!isBool(need?.decision_required)) errors.push(`${path}.decision_required 는 boolean 이어야 함`)
-  if (!DECISION_VALUES.has(need?.default_decision)) {
-    errors.push(`${path}.default_decision 값이 올바르지 않음: ${need?.default_decision}`)
+let validateStructure = null
+function getValidator() {
+  if (validateStructure) return validateStructure
+  const planSchema = JSON.parse(readFileSync(SCHEMA_PATH, 'utf-8'))
+  // verbose: true 로 e.data(실제로 보낸 값)를 받는다 — "값 'X'는 허용되지 않음" 같은 메시지에 쓴다.
+  const ajv = new Ajv({ allErrors: true, strict: false, verbose: true })
+  validateStructure = ajv.compile(stripAllOf(planSchema))
+  return validateStructure
+}
+
+// ajv 의 instancePath("/axes/0/spec/op")를 모델이 Plan 을 쓸 때 보는 표기("axes[0].spec.op")로
+// 바꾼다 — 같은 표기가 아니면 모델이 지적된 자리를 못 찾고 전체를 다시 쓰는 쪽으로 간다.
+function humanizePath(instancePath) {
+  if (!instancePath) return '(plan 최상위)'
+  return instancePath
+    .split('/')
+    .filter(Boolean)
+    .map((seg) => (/^\d+$/.test(seg) ? `[${seg}]` : `.${seg}`))
+    .join('')
+    .replace(/^\./, '')
+}
+
+// ajv 에러 하나를 "무엇이 왜 틀렸는지"가 바로 보이는 한 문장으로 바꾼다. keyword 별로 실제로
+// 고칠 방법이 드러나게 만든다 — 일반 ajv message("must be equal to one of the allowed values")는
+// 허용값 목록도 실제로 보낸 값도 안 보여줘서 모델이 다시 스키마 전체를 훑게 만든다.
+function humanizeAjvError(e) {
+  const path = humanizePath(e.instancePath)
+  const sentValue = JSON.stringify(e.data)
+  switch (e.keyword) {
+    case 'enum':
+      return `${path} 의 값 ${sentValue} 는 허용되지 않음. 허용값: ${(e.params.allowedValues ?? []).map((v) => JSON.stringify(v)).join(', ')}`
+    case 'const':
+      return `${path} 의 값 ${sentValue} 는 ${JSON.stringify(e.params.allowedValue)} 이어야 함`
+    case 'type':
+      return `${path} 는 ${e.params.type} 이어야 함 (보낸 값: ${sentValue})`
+    case 'required':
+      return `${path}${path === '(plan 최상위)' ? '' : '.'}${e.params.missingProperty} 가 없음 (필수 필드)`
+    case 'additionalProperties':
+      return `${path} 에 스키마에 없는 필드 ${JSON.stringify(e.params.additionalProperty)} 가 있음 — 그 필드를 지울 것`
+    case 'minItems':
+      return `${path} 는 최소 ${e.params.limit}개 항목이 필요함 (보낸 값: ${sentValue})`
+    default:
+      return `${path} ${e.message}`.trim()
   }
-  // §5.1 "적합한 데이터가 없으면(partial·substitute·unavailable) data_request 를 반드시 제시"
-  if (need?.fit && need.fit !== 'suitable' && !need?.data_request) {
-    errors.push(`${path}.data_request 가 필요함 (fit="${need.fit}")`)
-  }
-  if (need?.data_request) {
-    const dr = need.data_request
-    ;['data', 'granularity', 'enables', 'where_to_find'].forEach((k) => {
-      if (!isString(dr[k])) errors.push(`${path}.data_request.${k} 가 없음`)
+}
+
+// ajv 원본 에러(instancePath·schemaPath·message·params)는 그대로 rawErrors 로 돌려준다 —
+// 서버 콘솔 로깅용(web/ai/tools/definitions.js 의 submit_plan 케이스가 찍는다). 모델에게 돌려주는
+// errors(문자열)는 사람이 읽을 수 있게 humanizeAjvError 로 바꾼 것이다.
+function formatAjvErrors(errors) {
+  return (errors ?? []).map(humanizeAjvError)
+}
+
+function rawAjvErrors(errors) {
+  return (errors ?? []).map((e) => ({
+    instancePath: e.instancePath || '(root)',
+    schemaPath: e.schemaPath ?? null,
+    message: e.message ?? '',
+    params: e.params ?? {},
+  }))
+}
+
+const FIT_VALUES = new Set(['suitable', 'partial', 'substitute', 'unavailable'])
+
+// 스키마(구조)로 걸러지지 않는, 필드 간 관계로만 판단되는 조건만 여기서 손으로 본다.
+// ajv 에러와 형태를 맞추려고 { instancePath, schemaPath, message, params } 구조로 낸다 —
+// schemaPath 는 파일 경로가 아니라 이 조건의 이름(예: "semantic:data_request_required")이다.
+function checkSemantics(plan) {
+  const errors = []
+
+  ;(plan.data_needs ?? []).forEach((need, i) => {
+    // §5.1 "적합한 데이터가 없으면(partial·substitute·unavailable) data_request 를 반드시 제시"
+    if (FIT_VALUES.has(need?.fit) && need.fit !== 'suitable' && !need?.data_request) {
+      errors.push({
+        instancePath: `/data_needs/${i}`,
+        schemaPath: 'semantic:data_request_required',
+        message: `fit="${need.fit}" 인데 data_request 가 없음`,
+        params: { fit: need.fit },
+      })
+    }
+  })
+
+  ;(plan.axes ?? []).forEach((axis, i) => {
+    if (axis?.status === 'new' && !axis?.spec) {
+      errors.push({
+        instancePath: `/axes/${i}`,
+        schemaPath: 'semantic:new_axis_spec_required',
+        message: 'status="new" 인데 spec 이 없음',
+        params: { status: axis?.status },
+      })
+    }
+  })
+
+  if (plan.in_scope === false && Array.isArray(plan.out_of_scope) && plan.out_of_scope.length === 0) {
+    errors.push({
+      instancePath: '/out_of_scope',
+      schemaPath: 'semantic:out_of_scope_required',
+      message: 'in_scope=false 인데 out_of_scope 가 비어 있음',
+      params: { in_scope: false },
     })
   }
+
+  return errors
 }
 
-function checkAxis(axis, i, errors) {
-  const path = `axes[${i}]`
-  if (!isString(axis?.id)) errors.push(`${path}.id 가 없음`)
-  if (!isString(axis?.name)) errors.push(`${path}.name 이 없음`)
-  if (!AXIS_STATUS.has(axis?.status)) errors.push(`${path}.status 값이 올바르지 않음: ${axis?.status}`)
-  if (!AXIS_ROLE.has(axis?.role)) errors.push(`${path}.role 값이 올바르지 않음: ${axis?.role}`)
-  if (!isString(axis?.formula_display)) errors.push(`${path}.formula_display 가 없음`)
-  if (!isString(axis?.null_rule)) errors.push(`${path}.null_rule 이 없음`)
-  if (axis?.status === 'new' && !axis?.spec) errors.push(`${path}.spec 가 필요함 (status="new")`)
-}
-
-function checkDeliverable(d, i, errors) {
-  const path = `deliverables[${i}]`
-  if (!isString(d?.id)) errors.push(`${path}.id 가 없음`)
-  if (!DELIVERABLE_KIND.has(d?.kind)) errors.push(`${path}.kind 값이 올바르지 않음: ${d?.kind}`)
-  if (!isString(d?.title)) errors.push(`${path}.title 이 없음`)
-  if (!isString(d?.purpose)) errors.push(`${path}.purpose 가 없음`)
+function formatSemanticErrors(errors) {
+  return errors.map((e) => `${humanizePath(e.instancePath)} ${e.message}`.trim())
 }
 
 export function submitPlan(input) {
   const plan = input?.plan
-  const errors = []
-  if (!plan) return { ok: false, errors: ['plan 이 없음'] }
+  if (!plan) return { ok: false, errors: ['plan 이 없음'], rawErrors: [], source: 'missing' }
 
-  if (plan.schema_version !== 'plan.v1') errors.push(`schema_version 은 "plan.v1" 이어야 함: ${plan.schema_version}`)
-  if (!isString(plan.query)) errors.push('query 가 없음')
-  if (!isBool(plan.in_scope)) errors.push('in_scope 는 boolean 이어야 함')
-
-  const u = plan.understanding
-  ;['summary', 'goal', 'region', 'spatial_unit', 'target_rule', 'time_basis'].forEach((k) => {
-    if (!isString(u?.[k])) errors.push(`understanding.${k} 가 없음`)
-  })
-
-  if (!isArray(plan.assumptions)) errors.push('assumptions 는 배열이어야 함')
-  if (!isArray(plan.data_needs)) errors.push('data_needs 는 배열이어야 함')
-  else plan.data_needs.forEach((n, i) => checkDataNeed(n, i, errors))
-
-  if (!isArray(plan.axes)) errors.push('axes 는 배열이어야 함')
-  else plan.axes.forEach((a, i) => checkAxis(a, i, errors))
-
-  if (!isArray(plan.deliverables)) errors.push('deliverables 는 배열이어야 함')
-  else plan.deliverables.forEach((d, i) => checkDeliverable(d, i, errors))
-
-  if (!isArray(plan.new_assets)) errors.push('new_assets 는 배열이어야 함')
-  if (!isArray(plan.out_of_scope)) errors.push('out_of_scope 는 배열이어야 함')
-  if (!isArray(plan.execution_steps)) errors.push('execution_steps 는 배열이어야 함')
-  if (!isString(plan.caveat_summary)) errors.push('caveat_summary 가 없음')
-
-  // in_scope=false 인데 out_of_scope 가 비어 있으면 왜 범위 밖인지 기록이 없다는 뜻.
-  if (plan.in_scope === false && isArray(plan.out_of_scope) && plan.out_of_scope.length === 0) {
-    errors.push('in_scope=false 인데 out_of_scope 가 비어 있음')
+  const validate = getValidator()
+  if (!validate(plan)) {
+    // 구조가 깨지면 의미 검증은 의미가 없다(예: data_needs 가 배열이 아니면 .fit 을 볼 수 없다).
+    return { ok: false, errors: formatAjvErrors(validate.errors), rawErrors: rawAjvErrors(validate.errors), source: 'structure' }
   }
 
-  return errors.length ? { ok: false, errors } : { ok: true }
+  const semanticErrors = checkSemantics(plan)
+  if (semanticErrors.length) {
+    return { ok: false, errors: formatSemanticErrors(semanticErrors), rawErrors: semanticErrors, source: 'semantic' }
+  }
+  return { ok: true }
 }

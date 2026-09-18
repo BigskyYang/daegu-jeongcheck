@@ -1,7 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { submitPlan } from '../tools/submit_plan.js'
 import { submitReport } from '../tools/submit_report.js'
+import { TOOL_DEFINITIONS } from '../tools/definitions.js'
 
 const MINIMAL_VALID_PLAN = {
   schema_version: 'plan.v1',
@@ -60,6 +64,118 @@ test('submit_plan: in_scope=false 인데 out_of_scope 가 비어 있으면 거�
   assert.ok(errors.some((e) => e.includes('out_of_scope')))
 })
 
+// 아래부터는 ajv 구조 검증으로 새로 걸러지는 것들 — 이전(최상위 필드만 보던) 버전은 통과시켰다.
+
+test('submit_plan: data_needs[].sources[] 의 kind 가 허용값이 아니면 거부한다', () => {
+  const bad = {
+    ...MINIMAL_VALID_PLAN,
+    data_needs: [
+      { ...MINIMAL_VALID_PLAN.data_needs[0], sources: [{ kind: 'nope', ref: 'x', label: 'y' }] },
+    ],
+  }
+  const { ok, errors } = submitPlan({ plan: bad })
+  assert.equal(ok, false)
+  assert.ok(errors.some((e) => e.includes('sources')))
+})
+
+test('submit_plan: substitute 가 있는데 caveat 가 없으면 거부한다', () => {
+  const bad = {
+    ...MINIMAL_VALID_PLAN,
+    data_needs: [
+      {
+        ...MINIMAL_VALID_PLAN.data_needs[0],
+        fit: 'substitute',
+        data_request: { data: 'd', granularity: 'g', enables: 'e', where_to_find: 'w' },
+        substitute: { label: 'l', sources: [] }, // caveat 누락
+      },
+    ],
+  }
+  const { ok, errors } = submitPlan({ plan: bad })
+  assert.equal(ok, false)
+  assert.ok(errors.some((e) => e.includes('substitute')))
+})
+
+test('submit_plan: axes[].spec.op 이 ratio/difference/growth_rate 가 아니면 거부한다', () => {
+  const bad = {
+    ...MINIMAL_VALID_PLAN,
+    axes: [{
+      id: 'new_x', name: '새 축', status: 'new', role: 'descriptive', formula_display: 'a/b', null_rule: 'r',
+      spec: { id: 'new_x', name: '새 축', op: 'weighted_sum', a: { fields: ['pop_2024'] }, b: { fields: ['emp_2024'] }, population: 'analysis_target' },
+    }],
+  }
+  const { ok, errors } = submitPlan({ plan: bad })
+  assert.equal(ok, false)
+  assert.ok(errors.some((e) => e.includes('spec')))
+})
+
+test('submit_plan: axes[].spec.a.fields 가 빈 배열이면 거부한다 (가중합 방지의 구조적 근거)', () => {
+  const bad = {
+    ...MINIMAL_VALID_PLAN,
+    axes: [{
+      id: 'new_x', name: '새 축', status: 'new', role: 'descriptive', formula_display: 'a/b', null_rule: 'r',
+      spec: { id: 'new_x', name: '새 축', op: 'ratio', a: { fields: [] }, b: { fields: ['emp_2024'] }, population: 'analysis_target' },
+    }],
+  }
+  const { ok } = submitPlan({ plan: bad })
+  assert.equal(ok, false)
+})
+
+test('submit_plan: out_of_scope[] 항목에 reason 이 없으면 거부한다', () => {
+  const bad = { ...MINIMAL_VALID_PLAN, in_scope: false, out_of_scope: [{ request: '효과 예측' }] }
+  const { ok } = submitPlan({ plan: bad })
+  assert.equal(ok, false)
+})
+
+test('submit_plan: execution_steps[] 항목에 label 이 없으면 거부한다', () => {
+  const bad = { ...MINIMAL_VALID_PLAN, execution_steps: [{ id: 'e1' }] }
+  const { ok } = submitPlan({ plan: bad })
+  assert.equal(ok, false)
+})
+
+test('submit_plan: new_assets[] 의 kind 가 axis/dataset 이 아니면 거부한다', () => {
+  const bad = {
+    ...MINIMAL_VALID_PLAN,
+    new_assets: [{ id: 'a1', kind: 'chart', name: 'n', description: 'd', from: ['metrics.pop_2024'] }],
+  }
+  const { ok } = submitPlan({ plan: bad })
+  assert.equal(ok, false)
+})
+
+test('submit_plan: 깊은 중첩까지 전부 올바르면 통과한다 (구조 검증이 과하게 막지 않는지 확인)', () => {
+  const good = {
+    ...MINIMAL_VALID_PLAN,
+    data_needs: [
+      {
+        id: 'n1',
+        need: '유동인구',
+        fit: 'unavailable',
+        sources: [{ kind: 'raw', ref: 'data/x.csv', label: 'x' }],
+        reason: '자료 없음',
+        substitute: {
+          label: '근무 인구 비중',
+          sources: [{ kind: 'generated', ref: 'metrics.emp_2024', label: '종사자수' }],
+          caveat: '방문객 이동을 재지 않음',
+        },
+        data_request: { data: 'd', granularity: 'g', enables: 'e', where_to_find: '확인 필요' },
+        warnings: [{ level: 'high', text: '범주 오류 위험', evidence: '확인 필요' }],
+        decision_required: true,
+        default_decision: 'use_substitute',
+      },
+    ],
+    axes: [
+      {
+        id: 'new_worker_share', name: '근무 인구 비중', status: 'new', role: 'descriptive',
+        formula_display: 'emp_2024/(pop_2024+emp_2024)', null_rule: '입력 결측 또는 분모 0 이면 null',
+        spec: { id: 'new_worker_share', name: '근무 인구 비중', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024', 'emp_2024'] }, population: 'analysis_target' },
+      },
+    ],
+    new_assets: [{ id: 'asset_worker_share', kind: 'axis', name: '근무 인구 비중', description: 'd', from: ['metrics.emp_2024'] }],
+    out_of_scope: [{ request: '효과 예측', reason: '산출 범위 밖' }],
+    execution_steps: [{ id: 'e1', label: '새 축 계산' }],
+  }
+  assert.deepEqual(submitPlan({ plan: good }), { ok: true })
+})
+
 test('submit_report: 정상 facts/markdown 은 경고 없이 통과한다', () => {
   const { ok, warnings } = submitReport({
     title: '보고서',
@@ -84,4 +200,97 @@ test('submit_report: facts 필드가 없으면 구조 오류로 거부한다', (
   const { ok, errors } = submitReport({ title: '보고서', markdown: 'x', facts: [{ id: 'f1' }] })
   assert.equal(ok, false)
   assert.ok(errors.length > 0)
+})
+
+// ---------------------------------------------------------------------------
+// submit_plan 의 input_schema(definitions.js, Claude 가 실제로 보는 계약)와
+// schema/plan.schema.json(submit_plan.js 가 실제로 검증하는 계약)이 어긋나지 않는지 자동 확인.
+// 2026-09-17 인수 테스트에서 이 둘이 어긋나 재제출마다 100~200초가 나가는 걸 겪었다
+// (DataNeed.substitute·data_request, AxisPlan.spec 을 required+nullable 로 둬서, 모델이
+// "해당 없음"을 null 로 보내면 plan.schema.json 이 "must be object" 로 거부). 같은 클래스의
+// 실수가 다른 필드에서 재발하는 걸 여기서 잡는다.
+
+function typesOf(schema) {
+  if (!schema) return []
+  if (Array.isArray(schema.type)) return schema.type
+  return schema.type ? [schema.type] : []
+}
+
+// plan.schema.json 은 $ref/$defs 를 쓰고, definitions.js 는 평탄화해서 인라인으로 썼다(strict
+// 도구 호환 때문 — 파일 상단 주석 참고). 그래서 이름으로 맞춰 비교할 수 없고, 두 트리를 같은
+// 경로로 나란히 내려가면서 비교한다. $ref 는 그때그때 plan.schema.json 루트에서 풀어준다.
+function derefPlanSchema(node, planSchemaRoot) {
+  if (!node?.$ref) return node
+  const parts = node.$ref.replace(/^#\//, '').split('/')
+  return parts.reduce((acc, key) => acc[key], planSchemaRoot)
+}
+
+// inline(definitions.js 트리)과 def(plan.schema.json 트리, 아직 $ref 일 수 있음)를 같은 경로로
+// 내려가며 required 집합과 null 허용 여부를 비교한다. mismatches 에 사람이 읽을 문장을 쌓는다.
+function compareSchemaTrees(inline, def, planSchemaRoot, path, mismatches) {
+  def = derefPlanSchema(def, planSchemaRoot)
+  if (!inline || !def) return
+
+  const inlineNullable = typesOf(inline).includes('null')
+  const defNullable = typesOf(def).includes('null')
+  if (inlineNullable && !defNullable) {
+    mismatches.push(`${path}: definitions.js 는 null 을 허용하는데 plan.schema.json 은 아님`)
+  }
+
+  if (def.properties) {
+    const inlineRequired = new Set(inline.required ?? [])
+    const defRequired = new Set(def.required ?? [])
+    for (const key of defRequired) {
+      if (!inlineRequired.has(key)) {
+        mismatches.push(`${path}.${key}: plan.schema.json 은 required 인데 definitions.js 는 아님`)
+      }
+    }
+    for (const key of inlineRequired) {
+      if (!defRequired.has(key)) {
+        mismatches.push(`${path}.${key}: definitions.js 는 required 인데 plan.schema.json 은 아님(그 필드가 정말 선택적이면 definitions.js 쪽 required 에서 빼야 함)`)
+      }
+    }
+    for (const key of Object.keys(def.properties)) {
+      if (inline.properties?.[key]) {
+        compareSchemaTrees(inline.properties[key], def.properties[key], planSchemaRoot, `${path}.${key}`, mismatches)
+      }
+    }
+  } else if (def.items) {
+    if (inline.items) compareSchemaTrees(inline.items, def.items, planSchemaRoot, `${path}[]`, mismatches)
+  }
+}
+
+test('submit_plan input_schema(definitions.js) 는 plan.schema.json 과 required/null 허용 범위가 일치한다', () => {
+  const schemaPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'schema', 'plan.schema.json')
+  const planSchemaRoot = JSON.parse(readFileSync(schemaPath, 'utf-8'))
+  const inlinePlanSchema = TOOL_DEFINITIONS.submit_plan.input_schema.properties.plan
+
+  const mismatches = []
+  compareSchemaTrees(inlinePlanSchema, planSchemaRoot, planSchemaRoot, 'plan', mismatches)
+  assert.deepEqual(mismatches, [])
+})
+
+// 위 비교 테스트가 plan.schema.json 자체가 잘못 바뀌는 경우까지는 못 잡는다(둘 다 같이 틀리면
+// "일치"로 통과한다). 그래서 "required+nullable 은 strict:false 도구에서 의미가 없다"는 불변
+// 조건을 definitions.js 트리 하나만 보고도 독립적으로 확인한다 — submit_plan 은 strict:false 라
+// required 이면서 null 도 허용하는 필드가 하나라도 있으면 그 자체로 설계 실수다(파일 상단 주석).
+function findRequiredNullableViolations(schema, path, violations) {
+  if (!schema || typeof schema !== 'object') return
+  if (schema.properties) {
+    const required = new Set(schema.required ?? [])
+    for (const [key, propSchema] of Object.entries(schema.properties)) {
+      if (required.has(key) && typesOf(propSchema).includes('null')) {
+        violations.push(`${path}.${key}`)
+      }
+      findRequiredNullableViolations(propSchema, `${path}.${key}`, violations)
+    }
+  }
+  if (schema.items) findRequiredNullableViolations(schema.items, `${path}[]`, violations)
+}
+
+test('submit_plan 은 strict:false 이므로 required+nullable 조합(strict 전용 관례)이 없어야 한다', () => {
+  assert.equal(TOOL_DEFINITIONS.submit_plan.strict, false)
+  const violations = []
+  findRequiredNullableViolations(TOOL_DEFINITIONS.submit_plan.input_schema, 'input_schema', violations)
+  assert.deepEqual(violations, [])
 })

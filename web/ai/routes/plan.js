@@ -9,9 +9,25 @@ import { SYSTEM_PROMPT } from '../agent/systemPrompt.js'
 import { PLAN_TOOL_DEFINITIONS, executeTool } from '../tools/definitions.js'
 
 const RECORDINGS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'recordings')
-// 실측(2026-09-16, 인수 테스트 1) 165초 + 여유. execute 는 4단계에서 따로 실측 후 정한다.
-// 실측(2026-09-16, 인수 테스트 1) 165초 + 여유. execute 는 4단계에서 따로 실측 후 정한다.
-const PLAN_TIME_LIMIT_MS = 240_000
+// 실측(2026-09-17, 인수 테스트 1 재실행): 도구 호출이 7개(중복 포함)로 늘면서 240초 상한에
+// 걸려 submit_plan 까지 못 갔다(녹화 web/ai/recordings/plan-2026-09-17T07-37-53-334Z.json).
+// systemPrompt 의 도구 중복 호출 억제 + max_tokens 축소로 줄어들 것으로 보이지만, 여유를 넉넉히
+// 남기기 위해 360초로 올린다. execute 는 4단계에서 따로 실측 후 정한다.
+const PLAN_TIME_LIMIT_MS = 360_000
+// §7 미결 ① 실측 확정(2026-09-18, definitions.js 의 logSubmitPlanStructureFailure 로 확인):
+// 16000 은 너무 낮다. 재제출 턴(모델이 이전 오류를 고치며 사고 토큰까지 쓰는 턴)에서 두 차례
+// 독립 실행 모두 turn.stop_reason==="max_tokens", turn.output_tokens===16000 로 잘렸고, 그 때
+// submit_plan 의 tool_use 블록은 사라지지 않고 남아 있었다(아래 참고) — 다만 input 이 텅 비어
+// (최상위 키 []) submitPlan() 이 "plan 이 없음"으로 거부했다.
+// ⚠️ 아래 옛 가정은 틀렸다: max_tokens 로 잘려도 "도구 호출이 없어 end_turn_without_tool 로
+// 드러난다"고 예상했지만, 실제로는 content_block_start 가 이미 나간 tool_use 블록은 잘려도
+// content 배열에 남아 toolUses 에 걸린다 — 그래서 loop.js 는 이걸 정상 도구 호출로 착각하고
+// executeTool 을 부르고, submit_plan.js 가 빈 input 을 구조 오류로 잡아낸다(로그로만 원인이
+// 보임 — SSE 로는 "검증 오류"로만 나가 사용자에게는 end_turn_without_tool 과 구분되지 않는다).
+// 재제출 시 사고 토큰(§10.1 Opus 5 adaptive thinking 이 max_tokens 예산을 공유)까지 겹치면
+// Plan JSON(7,600자 ≈ 2,000토큰) 을 쓸 자리가 없어진다. 32000 으로 올린다(64000 은 과도하다는
+// 원래 판단은 유지 — 정상 산출물은 최대 ~3천 토큰이므로 32000 이면 사고 토큰을 감안해도 충분).
+const PLAN_MAX_TOKENS = 32_000
 const NUDGE_MESSAGE = '아직 계획을 제출하지 않았습니다. submit_plan 도구로 계획을 제출해 주세요.'
 
 function readJsonBody(req) {
@@ -104,7 +120,7 @@ export async function handlePlan(req, res, env) {
     userContent += `\n\n(첨부 파일: ${names} — 이름과 형식만 전달됨. 내용은 전달되지 않았으니 분석에 쓰지 않았다고 밝힐 것)`
   }
 
-  const ctx = { savedAssets: saved_assets, axisValues: new Map(), submitPlanAttempts: 0 }
+  const ctx = { savedAssets: saved_assets, axisValues: new Map(), submitPlanAttempts: 0, runStartedAt: Date.now() }
   const system = [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }]
   const messages = [{ role: 'user', content: userContent }]
 
@@ -115,11 +131,13 @@ export async function handlePlan(req, res, env) {
       system,
       tools: PLAN_TOOL_DEFINITIONS,
       messages,
-      executeTool: (name, input) => executeTool(name, input, ctx),
+      executeTool: (name, input, turnMeta) => executeTool(name, input, ctx, turnMeta),
       emit,
       signal: controller.signal,
+      maxTokens: PLAN_MAX_TOKENS,
       nudgeMessage: NUDGE_MESSAGE,
       maxNudges: 1,
+      finalToolNames: ['submit_plan'],
     })
   } catch (err) {
     clearTimeout(timeoutTimer)

@@ -36,18 +36,26 @@ export async function runAgent({
   maxTokens = 64000,
   nudgeMessage,
   maxNudges = 1,
+  finalToolNames = [],
 }) {
   const client = new Anthropic({ apiKey })
   const usage = EMPTY_USAGE()
+  const finalToolNameSet = new Set(finalToolNames)
   let nudges = 0
 
   while (true) {
     if (signal.aborted) return { stopReason: 'aborted', usage }
 
+    // §4.3 message_delta 규칙: FE 는 한 phase 의 message_delta 를 구분자 없이 이어 붙여
+    // 말풍선 하나로 그린다. 그래서 텍스트는 턴 단위로 모아뒀다가, 이 턴이 "마지막 턴"일 때만
+    // 내보낸다 — 아니면 도구 호출 사이의 혼잣말과 최종 설명이 구분 없이 섞여 나온다.
+    let turnText = ''
     let message
     try {
       const stream = client.messages.stream({ model, max_tokens: maxTokens, system, tools, messages }, { signal })
-      stream.on('text', (delta) => emit({ type: 'message_delta', text: delta }))
+      stream.on('text', (delta) => {
+        turnText += delta
+      })
       message = await stream.finalMessage()
     } catch (err) {
       if (signal.aborted || err?.name === 'AbortError') return { stopReason: 'aborted', usage }
@@ -67,6 +75,17 @@ export async function runAgent({
 
     messages.push({ role: 'assistant', content: message.content })
     const toolUses = message.content.filter((b) => b.type === 'tool_use')
+    // §7 미결 ① 진단용 — executeTool 에 이 턴의 stop_reason·output_tokens 를 같이 넘긴다
+    // (submit_plan 구조 검증 실패 시 max_tokens 절단 여부를 가리는 데 쓴다).
+    const turnMeta = { stopReason: message.stop_reason, outputTokens: message.usage?.output_tokens }
+
+    // "마지막 턴" = 제출 도구(submit_plan/submit_report)를 부른 턴, 또는 도구 호출이 아예
+    // 없는 턴(end_turn — 넛지로 이어지든 진짜 끝이든, 그 시점까지의 설명은 보여줄 가치가 있다).
+    // 그 밖의(중간 조사용) 도구 호출 턴에서 모인 텍스트는 버린다.
+    const isFinalTurn = toolUses.length === 0 || toolUses.some((tu) => finalToolNameSet.has(tu.name))
+    if (isFinalTurn && turnText) {
+      emit({ type: 'message_delta', text: turnText })
+    }
 
     if (toolUses.length === 0) {
       if (nudgeMessage && nudges < maxNudges) {
@@ -94,7 +113,7 @@ export async function runAgent({
       const outcomes = []
       for (const tu of group) {
         try {
-          const outcome = await executeTool(name, tu.input)
+          const outcome = await executeTool(name, tu.input, turnMeta)
           outcomes.push({ tu, outcome })
         } catch (err) {
           outcomes.push({ tu, error: err })

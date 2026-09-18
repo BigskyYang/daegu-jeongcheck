@@ -178,3 +178,53 @@ test('build_table: group_by/measures 가 있으면 여전히 AggregateQuery 경�
   const total = artifact.rows.reduce((s, r) => s + r.grids, 0)
   assert.equal(total, 833)
 })
+
+// §7 "반올림 후 0이 되는 축은 막지 말고 경고만" — 판단은 모델이 계속 하고, 서버는 막지 않는다.
+test('listGrids: 원값이 0이 아닌데 반올림하면 0이 되는 열은 warnings 로 알린다 (행은 막지 않음)', () => {
+  const axisValues = new Map([
+    // 833격자 중 3개만 |값| < 0.00005 로 세팅 — 반올림하면 0. 나머지는 정상 범위 값.
+    ['tiny_axis', {
+      values: Object.fromEntries(
+        (() => {
+          const { rows } = listGrids({ population: 'analysis_target', columns: ['grid_cd'] })
+          return rows.map((r, i) => [r.grid_cd, i < 3 ? 0.00002 : 0.5])
+        })(),
+      ),
+    }],
+  ])
+
+  const { rows, warnings } = listGrids(
+    { population: 'analysis_target', columns: ['grid_cd', 'tiny_axis'] },
+    { axisValues },
+  )
+
+  assert.equal(rows.length, 833, '경고가 있어도 행을 걸러내지 않는다')
+  assert.deepEqual(warnings, [{ column: 'tiny_axis', n_rounded_to_zero: 3, n_nonnull: 833 }])
+  // artifact 에 실리는 값 자체는 반올림된 0 그대로다 — 경고는 별도 요약일 뿐 행을 바꾸지 않는다.
+  const zeroRows = rows.filter((r) => r.tiny_axis === 0)
+  assert.equal(zeroRows.length, 3)
+})
+
+test('listGrids: 반올림해도 0이 되는 값이 없으면 warnings 가 비어 있다', () => {
+  const { warnings } = listGrids({
+    population: 'analysis_target',
+    columns: ['grid_cd', 'rate_c', 'tier'],
+  })
+  assert.deepEqual(warnings, [])
+})
+
+test('build_table: listGrids 의 warnings 를 result 요약에 그대로 전달한다 (artifact.rows 는 그대로)', () => {
+  const [sampleGridCd] = listGrids({ population: 'analysis_target', columns: ['grid_cd'] }).rows.map((r) => r.grid_cd)
+  const axisValues = new Map([['tiny_axis', { values: { [sampleGridCd]: 0.00001 } }]])
+  const { result, artifact } = buildTable(
+    {
+      title: '테스트', download_name: 'x.csv',
+      query: { population: 'analysis_target', columns: ['grid_cd', 'tiny_axis'] },
+    },
+    { axisValues },
+  )
+  assert.ok(Array.isArray(result.warnings) && result.warnings.length === 1)
+  assert.equal(result.warnings[0].column, 'tiny_axis')
+  // artifact 는 걸러내지 않는다 — 행 개수는 여전히 833(또는 존재하는 격자 전부)이어야 한다.
+  assert.equal(artifact.rows.length, result.n_rows)
+})

@@ -13,10 +13,12 @@ export function buildTable(input, ctx = {}) {
   if (!query) throw new Error('query 가 필요함')
 
   if (Array.isArray(query.columns)) {
-    const { rows, n_rows_used } = listGrids(query, ctx)
+    const { rows, warnings } = listGrids(query, ctx)
     const columns = query.columns.map((key) => ({ key, label: key }))
+    // §7 "반올림 후 0이 되는 축은 막지 말고 경고만" — artifact.rows 는 그대로(반올림된 값)
+    // 두고, 모델에 돌려주는 result 요약에만 warnings 를 얹는다. 뺄지 말지는 모델이 판단한다.
     return {
-      result: { n_rows: rows.length },
+      result: { n_rows: rows.length, ...(warnings.length ? { warnings } : {}) },
       artifact: { title, columns, rows, download_name },
     }
   }
