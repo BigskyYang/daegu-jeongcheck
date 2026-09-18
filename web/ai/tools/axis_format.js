@@ -15,6 +15,41 @@
 // a.fields 에 서로 다른 단위가 섞인 경우) **기계적으로 판정할 수 없다** — 이때는 판정하지 않고
 // missingUnitFields 로 그 필드를 그대로 보고한다(추정해서 채우지 않는다, CLAUDE.md 절대 원칙 3).
 
+// §7 [D-2](2026-09-19, FE 피드백 — "format 이 없으면 범례가 소수로 나온다"): 기존 축(axis1~4)은
+// axis_formula.js 의 EXISTING_AXIS_FORMULAS 와 같은 방식으로 **서버 고정값**을 쓴다 — 아래
+// determineAxisFormat(단위 비교 규칙)을 타지 않는다. 이 네 값은 typology 빌드 스크립트가 이미
+// 확정한 표시 방식이지 이 파일의 판정 로직이 새로 정하는 게 아니다: axis1·axis2 는 비율(emp/pop,
+// (open−closed)/store_cnt_food)로 percent, axis3 는 "점포 수 ÷ 활동인구"(밀도, 개 ≠ 명)라
+// number, axis4 는 원/㎡ 금액이라 number — §7[D] 분류표의 결론과 일치한다(그 표는 "새 규칙을
+// 적용했다면"이라는 가정이었는데, 이 값들은 그 결론 그대로를 고정값으로 쓴다).
+export const EXISTING_AXIS_FORMATS = {
+  axis1: 'percent',
+  axis2: 'percent',
+  axis3: 'number',
+  axis4: 'number',
+}
+
+// compute_axis 의 실행 결과 하나에 쓸 format 을 최종적으로 정한다. axisPlanEntry 가
+// status:"existing" 이면(§7[E] resolveFormulaDisplay 와 같은 전제 — plan 제출 시점에 이미
+// axis1~4 인지 검증됐다) 고정값을, 아니면 determineAxisFormat 의 단위 비교 결과를 쓰되 **판정이
+// 안 되면(null) number 로 대체한다**(FE 요청 — 범례가 비어 소수로 나오는 것을 막는다). 판정
+// 불가로 number 를 대체했을 때는 onFallback 콜백으로 사유를 알려준다(호출부가 서버 콘솔에만
+// 남기고 SSE·화면에는 안 보이게 하기 위해 — 값 자체(number)는 유효하므로 사용자에게 "문제
+// 있음"으로 보일 경고를 낼 필요는 없다는 판단, §7 D-2).
+export function resolveAxisFormat(axisPlanEntry, spec, catalog, onFallback) {
+  const status = axisPlanEntry?.status
+  const id = axisPlanEntry?.id ?? spec?.id
+  if (status === 'existing') {
+    const fixed = EXISTING_AXIS_FORMATS[id]
+    if (!fixed) throw new Error(`알 수 없는 기존 축 id="${id}" — EXISTING_AXIS_FORMATS 에 없음`)
+    return fixed
+  }
+  const result = determineAxisFormat(spec, catalog)
+  if (result.format) return result.format
+  onFallback?.(result.reason)
+  return 'number'
+}
+
 export function determineAxisFormat(spec, catalog) {
   const { op, a, b } = spec ?? {}
   if (op === 'growth_rate') return { format: 'percent', reason: 'growth_rate 는 항상 percent' }

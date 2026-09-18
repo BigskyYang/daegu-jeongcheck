@@ -33,7 +33,7 @@ import { getFieldCatalog, loadCatalog } from './get_field_catalog.js'
 import { getDataLimitations } from './get_data_limitations.js'
 import { aggregateGrids } from './aggregate_grids.js'
 import { computeAxis } from './compute_axis.js'
-import { determineAxisFormat } from './axis_format.js'
+import { resolveAxisFormat } from './axis_format.js'
 import { resolveFormulaDisplay } from './axis_formula.js'
 import { buildChart } from './build_chart.js'
 import { buildMap } from './build_map.js'
@@ -650,17 +650,21 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
     }
     case 'compute_axis': {
       const out = computeAxis(input)
-      // format(percent|number) 결정 규칙(§7 [D], 2026-09-19): growth_rate 는 항상 percent,
-      // difference 는 항상 number, ratio 는 분자·분모 필드의 data_catalog.json unit 이 같으면
-      // percent·다르면 number — web/ai/tools/axis_format.js 참고. 단위 정보가 없어 기계적으로
-      // 판정 못 하면 format 자체를 안 채운다(추정 금지, CLAUDE.md 절대 원칙 3) — artifact.
-      // schema.json 의 format 은 원래 선택 필드다. axis artifact 뿐 아니라 ctx.axisValues 에도
-      // 같이 저장해야 한다 — build_map.js 가 type:"axis" 레이어를 만들 때 이 축을 다시 찾아
-      // layer.format 을 채우는데(§7 [C]), 예전엔 values 만 저장해 format 이 항상 undefined 였다
-      // (2026-09-19 발견, live execute 2차 녹화엔 axis 타입 map 이 없어서 안 드러났던 잠재
-      // 버그 — docs/AI_PART_STATUS.md §7 [C] 참고).
-      const formatResult = determineAxisFormat(input, loadCatalog())
-      const format = formatResult.format ?? undefined
+      // §7[D]/[D-2](2026-09-19, FE 피드백 반영): format(percent|number)은 이제 절대 비우지
+      // 않는다 — FE 가 "format 이 없으면 범례가 소수로 나온다"고 확인했다. axis1~4(기존 축)는
+      // axis_formula.js 의 EXISTING_AXIS_FORMULAS 처럼 서버 고정값을 쓰고(단위 비교 로직을
+      // 아예 안 탄다), 새 축은 여전히 growth_rate=percent·difference=number·ratio=단위 비교로
+      // 기계적으로 정하되, 그래도 판정이 안 되면(단위 정보 부족 등) **number 로 대체한다** —
+      // 이때는 서버 콘솔에만 로그를 남기고 SSE·화면에는 아무 표시도 안 한다(값 자체는 유효한
+      // number 라 사용자에게 "문제 있음"으로 보일 경고를 낼 필요가 없다는 판단).
+      const axisPlan = ctx.plan?.axes?.find((a) => a.id === input.id)
+      const format = resolveAxisFormat(axisPlan, input, loadCatalog(), (reason) => {
+        console.warn(`[jungcheck-ai] compute_axis: format 기계적 판정 불가(id=${input.id}) — number 로 대체. 사유: ${reason}`)
+      })
+      // axis artifact 뿐 아니라 ctx.axisValues 에도 같이 저장해야 한다 — build_map.js 가
+      // type:"axis" 레이어를 만들 때 이 축을 다시 찾아 layer.format 을 채우는데(§7 [C]), 예전엔
+      // values 만 저장해 format 이 항상 undefined 였다(2026-09-19 발견, live execute 2차
+      // 녹화엔 axis 타입 map 이 없어서 안 드러났던 잠재 버그 — docs/AI_PART_STATUS.md §7 [C] 참고).
       ctx.axisValues?.set(input.id, { values: out.artifact.values, format })
       // plan 단계 미리보기(§10.4 "plan 에서는 compute_axis 미리보기만 허용, artifact 는 안 만듦")
       // 는 ctx.emit 이 없다 — execute 실행 중일 때만 kind:"axis" artifact 를 조립해 낸다(§6
@@ -669,7 +673,6 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
       // 승인된 plan.axes[]/plan.new_assets[] 에서 찾아 채운다(ctx.plan, execute 라우트가 채워
       // 넣는다).
       if (ctx.emit) {
-        const axisPlan = ctx.plan?.axes?.find((a) => a.id === input.id)
         const newAsset = ctx.plan?.new_assets?.find((a) => a.id === input.id)
         if (!newAsset) {
           throw new Error(`compute_axis: plan.new_assets 에 id="${input.id}" 가 없어 save 정보를 채울 수 없음(§6 axis artifact 의 save 는 필수)`)
@@ -700,11 +703,12 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
         }
         emitArtifact(ctx, artifact)
       }
-      const formatWarn = format === undefined ? ` · format 판정 불가(${formatResult.reason})` : ''
+      // §7[D-2]: format 판정 불가로 number 를 대체한 경우는 위에서 console.warn 으로만 남기고
+      // 여기 SSE 로 나가는 detail/state 에는 반영하지 않는다(값 자체는 유효한 number 다).
       return {
         content: JSON.stringify(out.result),
-        detail: `값 있음 ${out.result.n} · 값 없음 ${out.result.n_null}격자${formatWarn}`,
-        state: out.result.n_null > 0 || format === undefined ? 'warn' : 'done',
+        detail: `값 있음 ${out.result.n} · 값 없음 ${out.result.n_null}격자`,
+        state: out.result.n_null > 0 ? 'warn' : 'done',
       }
     }
     case 'build_chart': {

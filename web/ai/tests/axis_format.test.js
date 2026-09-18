@@ -5,7 +5,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { determineAxisFormat } from '../tools/axis_format.js'
+import { determineAxisFormat, resolveAxisFormat } from '../tools/axis_format.js'
 import { loadCatalog } from '../tools/get_field_catalog.js'
 import { executeTool } from '../tools/definitions.js'
 
@@ -44,7 +44,10 @@ test('§7[D] ratio: data_catalog 에 없는 필드가 섞이면 판정하지 않
   assert.deepEqual(r.missingUnitFields, ['store_cnt_food'])
 })
 
-test('§7[D] definitions.js compute_axis: format 을 판정 못 하면 artifact 에서 format 필드가 아예 빠지고(추정 금지) state:warn', () => {
+// §7[D-2](2026-09-19, FE 피드백 — "format 이 없으면 범례가 소수로 나온다"): 판정 불가 시
+// format 을 비우지 않고 number 로 대체한다. 서버 콘솔에만 사유를 남기고 SSE(detail/state)에는
+// 아무것도 안 보인다 — 값 자체(number)는 유효해서 사용자에게 경고로 보일 이유가 없다.
+test('§7[D-2] definitions.js compute_axis: format 을 판정 못 하면 number 로 대체하고(비우지 않음), SSE 에는 경고를 안 남긴다', () => {
   const spec = { id: 'aux_ambiguous', name: '애매한 축', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['store_cnt', 'pop_2024'] }, population: 'analysis_target' }
   const plan = {
     axes: [{ id: 'aux_ambiguous', name: '애매한 축', status: 'new', role: 'descriptive', spec, null_rule: 'r' }],
@@ -53,9 +56,35 @@ test('§7[D] definitions.js compute_axis: format 을 판정 못 하면 artifact 
   const ctx = { artifacts: [], axisValues: new Map(), emit: (e) => {}, plan }
   const outcome = executeTool('compute_axis', spec, ctx, {}, 'toolu_ambiguous')
   const artifact = ctx.artifacts.find((a) => a.kind === 'axis')
-  assert.equal('format' in artifact, false, 'format 필드 자체가 없어야 한다(undefined 로 채우는 게 아니라 키가 없어야 함)')
-  assert.equal(outcome.state, 'warn')
-  assert.match(outcome.detail, /format 판정 불가/)
+  assert.equal(artifact.format, 'number', '판정 불가 시 number 로 대체돼야 한다(비우지 않음)')
+  // state 는 n_null 여부로만 정해진다(기존 규칙, format 대체와 무관) — 여기서 확인하려는 건
+  // "format 판정 불가"라는 문구가 SSE 로 나가는 detail 에 안 섞이는지다.
+  assert.ok(!outcome.detail.includes('format'), 'SSE detail 에 format 판정 불가 문구가 없어야 한다')
   const axisEntry = ctx.axisValues.get('aux_ambiguous')
-  assert.equal(axisEntry.format, undefined, 'ctx.axisValues 에도 format 이 없어야 build_map 이 값을 지어내지 않는다')
+  assert.equal(axisEntry.format, 'number', 'ctx.axisValues 에도 number 로 저장돼야 build_map 의 layer.format 도 비지 않는다')
+})
+
+// ---------- §7[D-2]: 기존 축(axis1~4)은 서버 고정값을 쓰고, 단위 비교 로직을 안 탄다 ----------
+
+test('§7[D-2] resolveAxisFormat: status="existing" 이면 EXISTING_AXIS_FORMATS 고정값을 쓴다(단위 비교 안 함)', () => {
+  // a/b 필드를 일부러 단위가 안 맞게 줘도(원래는 number 판정) existing 이면 무시하고 고정값을 쓴다.
+  const bogusSpec = { id: 'axis3', name: '경쟁 압력', op: 'ratio', a: { fields: ['store_cnt'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }
+  assert.equal(resolveAxisFormat({ id: 'axis1', status: 'existing' }, bogusSpec, catalog), 'percent')
+  assert.equal(resolveAxisFormat({ id: 'axis2', status: 'existing' }, bogusSpec, catalog), 'percent')
+  assert.equal(resolveAxisFormat({ id: 'axis3', status: 'existing' }, bogusSpec, catalog), 'number')
+  assert.equal(resolveAxisFormat({ id: 'axis4', status: 'existing' }, bogusSpec, catalog), 'number')
+})
+
+test('§7[D-2] definitions.js compute_axis: axisPlan.status="existing"(axis1~4)이면 단위 비교 없이 고정 format 을 쓴다', () => {
+  // compute_axis 자신은 op:"difference" 를 써도(단위 비교 규칙대로면 number) status:"existing"
+  // 이면 EXISTING_AXIS_FORMATS.axis1(percent)을 그대로 써야 한다 — 판정 로직 자체를 안 탄다.
+  const spec = { id: 'axis1', name: '수요 구조', op: 'difference', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }
+  const plan = {
+    axes: [{ id: 'axis1', name: '수요 구조', status: 'existing', role: 'typology', null_rule: 'r' }],
+    new_assets: [{ id: 'axis1', kind: 'axis', name: '수요 구조', description: '설명' }],
+  }
+  const ctx = { artifacts: [], axisValues: new Map(), emit: (e) => {}, plan }
+  executeTool('compute_axis', spec, ctx, {}, 'toolu_axis1')
+  const artifact = ctx.artifacts.find((a) => a.kind === 'axis')
+  assert.equal(artifact.format, 'percent', 'op 가 difference 라도 existing 축은 고정값(percent)을 써야 한다')
 })
