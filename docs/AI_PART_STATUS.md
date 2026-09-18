@@ -752,9 +752,54 @@ npm run test:ai **89개** 통과(기존 73 + 신규 16: `execute_artifacts.test.
 `routes_execute.test.js` 5개, `routes_execute_integration.test.js` 1개, 기타 +1). 실제
 `/api/ai/execute` 서버 호출은 하지 않았다(fake req/res + 스크립트 스텁으로만 검증).
 
----
+### ⑳ execute 입력용 plan 준비 + 수치 대조 음성/양성 테스트 (2026-09-19)
 
-## 8. FE에 아직 답을 못 받은 것
+**[1]** 녹화 plan(`plan-2026-09-18T07-18-06-180Z.json`)에서 "최근 3년 폐업 압력"(`aux_close_3y`)
+축을 `plan.axes`·`plan.new_assets`에서 제거하고 `d_axes_aux` deliverable 제목을 "보조 축
+3종(...)" → "보조 축 2종(사업체·종사자 증가율)"로 고쳐 `web/ai/fixtures/plan.live-0918-edited.json`
+으로 저장했다(§7⑱ "분모 못 맞추면 만들지 않는다" 단일화에 맞춘 것 — `store_cnt_food`가 웹
+데이터에 없어 이 축은 애초에 만들면 안 됐다, §7⑭). 다른 내용은 건드리지 않았다(diff 로 확인:
+세 자리 외 전부 원본과 동일). `submitPlan()`(ajv+`checkSemantics()`) 통과 확인.
+
+**[2]** `web/ai/tests/execute_facts_check.test.js`(신규) — `createScriptedFakeClient` +
+`handleExecute()` 전체로 §6 수치 대조를 양쪽 다 고정했다: facts 에 없는 숫자(999)가 markdown 에
+있으면 `status` 이벤트(`id: "<tool_use.id>_facts"`, label "보고서 수치 대조", state "warn",
+detail "근거 수치에 없는 숫자 1개")가 뜨고, submit_report 자신의 메인 status 는 `done` 그대로
+유지됨(§6 "갱신하지 말고 새 step 으로 낸다") 확인. facts 에 있는 숫자만 쓰면 `_facts` 이벤트
+자체가 없음(침묵)도 확인. `npm run test:ai` **91개** 통과.
+
+### ㉑ live execute 1회 — **1차 시도에서 즉시 실패, 진짜 서버 버그 발견 (2026-09-19)**
+
+**2026-09-18 18:03:40 ~ 18:03:47 KST(총 7초)** — 지시된 멈춤 조건("submit_report 까지 못
+감")에 해당해 **추가 수정·재실행 없이 멈췄다.** 녹화:
+`web/ai/recordings/execute-2026-09-18T09-03-47-159Z.json`.
+
+**원인 — Anthropic API 가 요청 자체를 400 으로 거부함**(모델이 응답을 시작하기도 전, t=756ms):
+```
+tools.3.custom: For 'object' type, 'additionalProperties' must be explicitly set to false
+```
+`tools.3` = `EXECUTE_TOOL_DEFINITIONS`의 4번째 도구(0-indexed) = `build_chart`. 원인은
+`web/ai/tools/definitions.js`의 `build_chart`(`query`·`x`·`y`·`series`)·`build_map`(`layer`)·
+`build_table`(`query`) 입력 스키마가 `{ type: "object" }`만 있고 `additionalProperties: false`가
+없다 — Claude strict 도구 호출은 모든 `object` 타입 노드에 이게 있어야 한다(파일 상단 주석이 이미
+이 규칙을 알고 있었는데 이 세 도구만 빠뜨렸다). **이 세 도구가 실제 Anthropic API 요청에 실린
+건 이번이 처음이다** — `EXECUTE_TOOL_DEFINITIONS`을 이번 세션에 처음 만들었고, 그 전엔
+`TOOL_DEFINITIONS` 객체 안에 정의만 있었을 뿐 `PLAN_TOOL_DEFINITIONS`(plan 전용, 이 셋을
+포함 안 함)로만 나갔어서 이 버그가 라이브에서 한 번도 걸린 적이 없었다 — 단위 테스트는 도구
+스키마의 JSON Schema 자체를 Anthropic 규칙으로 검증하지 않으니 못 잡았다.
+
+**왜 지금 고치지 않았는가**: 지시가 "다음 중 하나라도 해당하면 추가 수정·재실행 없이 멈추고
+보고"였고 이번 실행이 정확히 그 조건(`submit_report`까지 못 감)이라 여기서 멈췄다. 고치는 방법
+자체는 이미 분명하다(§5[C]/submit_plan 의 선례와 같은 클래스): `query`·`layer`·`x`·`y`·`series`
+는 여러 모양의 합집합(`AggregateQuery | {axis_id,...}` 등)이라 strict 스키마로 전부 나열하기
+어렵다 — `submit_plan`이 같은 이유로 `strict:false` 예외를 받은 선례가 있다(§7 "다른 도구를
+strict 에서 빼려면 같은 근거(재현 기록)가 있어야 한다" — 이번 재현이 그 근거다). 다음 세션에서
+`build_chart`·`build_map`·`build_table`을 `strict:false`로 바꾸거나 `query`/`layer` 의 실제
+합집합 형태를 strict 스키마로 온전히 표현하는 것 중 하나를 택해 고치고, **처음부터 다시 live
+execute 로 재현·검증해야 한다.**
+
+npm run test:ai **91개** 통과(이 버그를 못 잡은 한계 그대로 — 단위 테스트는 도구 함수의 로직만
+보고 Anthropic 쪽 strict 스키마 제약은 실제 API 호출로만 드러난다).
 
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를
   코드로 강제할지 — 현재는 systemPrompt 판단 영역에 두었고 검증은 넣지 않음
