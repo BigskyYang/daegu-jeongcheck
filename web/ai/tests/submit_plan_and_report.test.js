@@ -362,3 +362,26 @@ test('submit_plan: data_needs[] 에 스키마에 없는 warnings_note 필드가 
   const accepted = submitPlan({ plan: { ...withExtraField, data_needs: [withoutExtraField] } })
   assert.deepEqual(accepted, { ok: true })
 })
+
+// §7 A-1(2026-09-18 후속): additionalProperties 위반은 여전히 거부한다 — "정의 안 된 필드는
+// 서버가 떼어내고 통과시키는" 처리는 AI_HANDOFF.md §5 "실패하면 모델에 오류를 돌려 재제출시키거나
+// (최대 2회) error(code:"validation")를 보낸다" 조항과 충돌해 적용하지 않았다(문서가 스키마
+// 위반을 전부 "실패"로 다루고, 서버가 조용히 값을 고쳐 통과시키는 경우를 두지 않는다 — 위 문구
+// 자체가 그 근거다. docs/AI_PART_STATUS.md §7 참고). 대신 "값을 복구 못 한다"는 위 재현 테스트의
+// 한계 자체는 고쳤다 — rawAjvErrors 가 이제 additionalProperties 오류에 실제로 거부된 값을
+// 붙여 돌려준다. 이 테스트는 그 복구가 실제로 되는지 고정한다.
+test('submit_plan: additionalProperties 거부 시 rawErrors 에 제거 대상 필드의 경로·이름·값이 붙는다 (§7 A-1 후속)', () => {
+  const bad = {
+    ...MINIMAL_VALID_PLAN,
+    data_needs: [
+      { ...MINIMAL_VALID_PLAN.data_needs[0], warnings_note: '모델이 지어낸 필드 값' },
+    ],
+  }
+  const { ok, rawErrors } = submitPlan({ plan: bad })
+  assert.equal(ok, false)
+  const preview = rawErrors.find((e) => e.removedFieldPreview)?.removedFieldPreview
+  assert.ok(preview, 'removedFieldPreview 가 있어야 한다')
+  assert.equal(preview.name, 'warnings_note')
+  assert.equal(preview.path, 'data_needs[0].warnings_note')
+  assert.equal(preview.value, JSON.stringify('모델이 지어낸 필드 값'))
+})

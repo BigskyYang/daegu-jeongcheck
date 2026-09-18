@@ -9,6 +9,15 @@
 
 import Anthropic from '@anthropic-ai/sdk'
 import { labelOf, batchedDetail } from '../tools/definitions.js'
+import { createFakeMessagesClient } from './fakeClient.js'
+
+// §7 [C] `AI_FAKE_MODEL=1` 이면 실제 Anthropic 클라이언트를 절대 만들지 않는다 — 이 분기
+// 자체가 `new Anthropic(...)` 호출을 건너뛰므로, 키가 설정돼 있어도 나갈 길이 없다. dev 서버를
+// 이 모드로 띄우고 진행 상태·abort 배선만 실제 HTTP 로 확인할 때 쓴다(진단 전용, fakeClient.js).
+const FAKE_MODEL = process.env.AI_FAKE_MODEL === '1'
+if (FAKE_MODEL) {
+  console.warn('[jungcheck-ai] AI_FAKE_MODEL=1 — 진짜 Anthropic API 를 호출하지 않는다 (진단 전용)')
+}
 
 const EMPTY_USAGE = () => ({ input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 })
 
@@ -41,7 +50,7 @@ export async function runAgent({
   // "클라이언트 연결 종료(signal abort) 시 루프가 새 턴을 시작하지 않는다"를 고정하려면 진짜
   // API 콜을 흉내 내는 스텁이 필요한데, 이 파일이 `new Anthropic(...)` 을 직접 만들면 주입할
   // 자리가 없었다. 운영 경로(routes/plan.js)는 이 인자를 넘기지 않으므로 동작은 그대로다.
-  createClient = (key) => new Anthropic({ apiKey: key }),
+  createClient = (key) => (FAKE_MODEL ? createFakeMessagesClient() : new Anthropic({ apiKey: key })),
 }) {
   const client = createClient(apiKey)
   const usage = EMPTY_USAGE()
@@ -83,6 +92,22 @@ export async function runAgent({
     // §7 미결 ① 진단용 — executeTool 에 이 턴의 stop_reason·output_tokens 를 같이 넘긴다
     // (submit_plan 구조 검증 실패 시 max_tokens 절단 여부를 가리는 데 쓴다).
     const turnMeta = { stopReason: message.stop_reason, outputTokens: message.usage?.output_tokens }
+
+    // §7 A-2: 턴별 사고(thinking)·텍스트 글자 수를 남긴다 — 다음에 절단·재시도가 생기면
+    // "사고 토큰이 실제로 얼마나 예산을 먹었나"를 지금처럼 output_tokens 총합만으로 추정하지
+    // 않고 바로 확정할 수 있게 하기 위해서다(2026-09-18 실측에서는 이 분리가 없어 추정에
+    // 그쳤다). 글자 수는 토큰 수와 정확히 비례하지 않지만(한글·영문 혼용 시 특히), 요청한 것은
+    // "글자 수"이고 실제 토큰 분해는 API 응답에 없다.
+    const thinkingChars = message.content
+      .filter((b) => b.type === 'thinking')
+      .reduce((sum, b) => sum + (b.thinking?.length ?? 0), 0)
+    const textChars = message.content
+      .filter((b) => b.type === 'text')
+      .reduce((sum, b) => sum + (b.text?.length ?? 0), 0)
+    console.log(
+      `[jungcheck-ai] 턴 stop_reason=${turnMeta.stopReason} output_tokens=${turnMeta.outputTokens} ` +
+      `사고글자수=${thinkingChars} 텍스트글자수=${textChars} tool_use=${toolUses.length}`,
+    )
 
     // §7 A-2: max_tokens 로 잘린 턴은 디스패치하지 않고 여기서 바로 끝낸다. 실측(2026-09-18):
     // content_block_start 가 이미 나간 tool_use 블록은 잘려도 message.content 에 남아 위

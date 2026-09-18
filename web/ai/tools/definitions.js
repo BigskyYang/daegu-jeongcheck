@@ -557,6 +557,15 @@ export function executeTool(name, input, ctx, turnMeta) {
         console.error(`[jungcheck-ai] submit_plan 시도 ${attempt}/${MAX_ATTEMPTS} 실패 (${elapsedMs}ms, ${source} 검증, 오류 ${rawErrors.length}건)`)
         for (const e of rawErrors) {
           console.error(`  instancePath=${e.instancePath} schemaPath=${e.schemaPath} message="${e.message}" params=${JSON.stringify(e.params)}`)
+          // §7 A-1(2026-09-18 후속): additionalProperties 위반은 여전히 거부한다(전체를
+          // 자동 통과시키는 건 AI_HANDOFF.md §5 검증 조항과 충돌 — docs/AI_PART_STATUS.md
+          // §7 참고, 적용 안 함). 다만 "무슨 값이었는지"는 이번엔 복구해 남긴다(지난 세션의
+          // warnings_note 사고 때는 필드 이름만 로그에 남고 값은 못 봤다).
+          if (e.removedFieldPreview) {
+            console.error(`  → 거부된 필드 미리보기: path=${e.removedFieldPreview.path} name=${e.removedFieldPreview.name} value(앞 300자)=${e.removedFieldPreview.value}`)
+            ctx.extraFieldSightings = ctx.extraFieldSightings ?? []
+            ctx.extraFieldSightings.push({ attempt, outcome: 'rejected', ...e.removedFieldPreview })
+          }
         }
         // source: "missing"(plan 자체가 없음/falsy) 또는 "structure"(ajv 구조 검증 실패, 예:
         // "(root) must be object") 일 때만 — "semantic" 은 구조는 멀쩡하고 필드 관계만 틀린

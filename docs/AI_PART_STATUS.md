@@ -53,7 +53,8 @@ web/ai/
 ├── agent/
 │   ├── loop.js                수동 스트리밍 루프 (§10.3)
 │   ├── sse.js                 SSE 프레이밍 · 15초 ping · abort
-│   └── systemPrompt.js        약 10,100자 (섹션 5개)
+│   ├── systemPrompt.js        약 10,100자 (섹션 5개)
+│   └── fakeClient.js          §7[C] 진단 전용 — AI_FAKE_MODEL=1 일 때만 씀, 실제 API 미호출
 ├── schema/plan.schema.json
 ├── data/load.js               public/data/*.json 캐시 + grid_cd 조인
 ├── routes/plan.js
@@ -305,6 +306,22 @@ Claude 쪽 제약 디코딩이 스키마를 강제하지 않고, 서버의 사�
 재발할 수 있다는 전제하에, 다음에 다른 이름(예: `note`, `summary_note`)으로 또 나타나는지
 지켜볼 것.**
 
+**2026-09-18 후속 세션 — "떼어내고 통과시키자"는 검토 후 적용 안 함**: 재시도 비용(100초+)을
+줄이려고 "정의 안 된 필드만 서버가 제거하고 통과시키는" 방안을 검토했다. **AI_HANDOFF.md §5의
+검증 조항과 충돌한다고 판단해 적용하지 않았다.** 근거 문언(§5):
+> 서버는 `web/ai/schema/plan.schema.json` 전체로 JSON Schema 검증(ajv)을 하고, 그 위에
+> 스키마로 표현하기 어려운 의미 조건... 을 손으로 검사한다. **실패하면 모델에 오류를 돌려
+> 재제출시키거나(최대 2회) `error(code:"validation")`를 보낸다.**
+> ...여기서 놓친 오류는 execute 에서야 드러나며, 그때는 이미 사용자가 승인한 뒤다.
+
+이 문서는 스키마 위반을 전부 "실패"로 다루고, 서버가 모델 모르게 값을 고쳐 조용히 통과시키는
+경로를 두지 않는다. 계약을 바꾸려면 "코드보다 이 문서를 먼저 고치고 FE 담당에게 알린다"(§0)가
+원칙이라 이번 세션에서 단독으로 적용하지 않았다. **대신 적용한 것**: 거부는 그대로 유지하되,
+"어느 필드가 왜 거부됐는지"에서 한 걸음 더 나아가 **거부된 필드의 실제 값(앞 300자)까지
+`rawErrors[].removedFieldPreview`로 복구해 서버 콘솔·녹화 파일(`diagnostics.extra_field_sightings`)
+에 남기도록 `submit_plan.js`·`definitions.js`·`routes/plan.js`를 고쳤다 — 지난 세션엔 필드
+이름만 남고 값은 복구 불가능했던 한계를 해소했다. 다음에 재발하면 무슨 내용이었는지 바로 보인다.
+
 ### ⑦ (신규, A-2) `max_tokens` 절단 턴은 디스패치 전에 걸러낸다 — 조치 완료 (2026-09-18)
 
 ①에서 확인된 재발 방지책. `agent/loop.js`에서 `message.stop_reason === "max_tokens"`이면
@@ -324,44 +341,55 @@ Claude 쪽 제약 디코딩이 스키마를 강제하지 않고, 서버의 사�
 adaptive thinking은 `max_tokens` 예산을 텍스트·도구 입력과 공유한다, §10.1). 정확한 사고
 토큰량 자체는 로그에 분리돼 있지 않아(`output_tokens`만 합산 기록) 추정이다.
 
-### ⑧ (신규, C) 클라이언트 연결 종료 시 서버 abort — 배선은 맞으나 실패 재현은 미확정 (2026-09-18)
+**2026-09-18 후속 — 다음번엔 추정이 아니라 확정할 수 있게 로깅 추가**: `agent/loop.js`가 매 턴
+`message.content`에서 `type:"thinking"` 블록의 글자 수와 `type:"text"` 블록의 글자 수를 세어
+`stop_reason`·`output_tokens`·`tool_use` 개수와 함께 한 줄로 찍는다(`[jungcheck-ai] 턴
+stop_reason=... 사고글자수=... 텍스트글자수=... tool_use=...`). 글자 수는 토큰 수와 정확히
+비례하진 않지만, 다음에 절단·재시도가 재현되면 최소한 "이 턴이 사고에 얼마나 썼는지"를 바로 볼
+수 있다 — 이번엔 아직 안 써봤다(라이브 호출 자체를 안 했다).
 
-1회차에서 curl을 죽였는데 서버 요청이 끊기지 않은 것(§①의 "부작용")이 내 프로세스 관리
-실수가 아니라 **버그일 가능성**을 코드 정적 검토 + 단위 테스트로 확인했다(라이브 재호출 없이).
+### ⑧ 클라이언트 연결 종료 시 서버 abort — 원인 확정·조치 완료 (2026-09-18 후속 세션)
 
-**코드 배선 자체는 맞다**:
-- `routes/plan.js`: `req.on('close', () => { clientDisconnected = true; controller.abort() })`,
-  `controller.signal`을 `runAgent`에 전달.
-- `agent/loop.js`: 매 턴 `client.messages.stream({...}, { signal })`로 그대로 전달, 루프 최상단에서
-  `if (signal.aborted) return {stopReason:'aborted', usage}`, `catch`에서 `AbortError`도 처리.
-- `@anthropic-ai/sdk`의 `MessageStream._createMessage`(node_modules 코드 확인)도 전달받은
-  `signal`에 `abort` 리스너를 걸어 내부 `this.controller`로 전파하고, 그 컨트롤러의 signal을
-  실제 `messages.create(...)` 호출에 넘긴다 — SDK 쪽 배선도 표준적인 패턴으로 맞다.
-- `vitePlugin.js`의 `server.middlewares.use(...)`는 Vite(connect) 미들웨어가 Node 표준
-  `http.IncomingMessage`/`ServerResponse`를 그대로 넘기는 구조라, `req`를 감싸거나 가로채는
-  코드는 없다.
+**Anthropic API 는 호출하지 않고, 가짜 모델 클라이언트(`AI_FAKE_MODEL=1`)로 dev 서버를 띄워
+실제 HTTP 요청·curl PID kill 로 재현했다.**
 
-**단위 테스트로 고정**: `agent_loop.test.js`에 Anthropic 클라이언트를 흉내 내는 스텁을 붙여
-"도구 실행 중 signal 이 abort 되면 `loop.js`가 다음 턴(=다음 `stream()` 호출)을 시작하지
-않는다"를 검증 — 통과. **즉, 우리 코드 쪽 로직은 signal 이 실제로 aborted 되기만 하면 올바르게
-멈춘다.**
+**원인 확정 = 정확히 가설대로("본문 파싱 뒤에 붙이면 늦다")**: `req`(`IncomingMessage`)는
+Readable 스트림이다. 요청 본문을 다 읽으면(=`readJsonBody` 가 끝나는 시점) `req`의 `'close'`
+가 **거의 즉시(t=0ms) 딱 한 번** 발화한다 — 실제 클라이언트 연결 상태와 무관하게, 스트림
+자신이 다 읽혔다는 뜻으로. 그 뒤(=`readJsonBody` 완료 후)에 `req.on('close', ...)`를 붙이면
+이미 지나간 이벤트라 다시는 안 불린다. 그래서 클라이언트가 몇 분 뒤에 진짜로 끊어도 서버는
+절대 알아채지 못했다 — 1회차에서 두 요청 다 360초 상한으로만 끝난 이유가 이것이다(내 프로세스
+관리 실수가 아니라 버그였다).
 
-**그런데도 실측에서 안 끊긴 이유는 확정하지 못했다** — 라이브 재현이 이번 지시로 금지돼 있다.
-녹화 파일(`plan-2026-09-18T03-18-{17,32}Z.json`)은 둘 다 `req.on('close')`가 아니라 서버의
-360초 타임아웃으로 끝났다는 것만 보여주고, `req`의 `close` 이벤트 발화 여부 자체는 로그에
-남지 않는다(찍는 코드가 없다). 가능한 원인(우선순위 순, 전부 라이브 확인 필요):
-1. Vite dev 서버가 SSE처럼 오래 열어두는 청크 응답에서 `req`의 `close` 이벤트를 예상만큼
-   즉시 전파하지 않을 가능성 — Node 자체 동작이라기보다 dev 서버 환경 특유의 지연/미발화 가능성.
-2. curl 프로세스를 죽인 시점이 예상보다 늦어(툴 호출 간 실제 경과 시간이 수 초 이상), 이미
-   Anthropic 쪽 첫 응답을 기다리는 중이었을 수는 있지만, 그렇더라도 `close`가 발화됐다면 그
-   시점 이후 즉시 멈췄어야 한다 — 350초 넘게 계속 진행된 것은 이 가설만으로는 설명되지 않는다.
-3. (배제) 두 요청이 진짜 동시에 있었다는 것 자체는 ctx.submitPlanAttempts 로그(1/3·1/3·2/3·2/3
-   패턴)로 이미 확정 — 이는 abort 실패의 원인이 아니라 결과다.
+**재현 방법**: `web/ai/agent/fakeClient.js`(신규, Anthropic API 미호출 확정 — `@anthropic-ai/sdk`
+를 import 조차 안 한다)를 만들어 `AI_FAKE_MODEL=1`일 때 `loop.js`가 이 스텁을 쓰게 했다(턴마다
+8~25초 지연 후 무해한 도구 호출을 반환). 이 모드로 dev 서버를 띄우고, `req.on('close')`를
+두 지점(본문 읽기 전/후)에 임시로 붙여 curl 을 PID 로 직접 죽인 뒤 로그를 비교했다:
+```
+[FAKE-DIAG] req 'close' (body 읽기 전에 부착) t=0ms   ← 발화함(가짜 이벤트)
+                                                         (body 읽은 뒤에 부착한 쪽은 로그 자체가 없음 — 다시는 안 불림)
+```
+turn=0 은 `finalMessage()`의 8초 타이머가 "정상 완료"로 끝났다 — abort 가 한 번도 안 걸렸다는
+뜻. curl 을 죽인 시점과 무관하게 항상 이 패턴이었다.
 
-**다음에 확인할 것(라이브 필요, 이번엔 하지 않음)**: `req.on('close', ...)` 콜백 맨 앞에 임시로
-`console.error('[debug] req closed')` 를 찍고 curl 을 죽여, 이 로그가 뜨는지·언제 뜨는지부터
-본다. 안 뜨면 (1)이 원인, 뜨는데도 계속 진행되면 signal 전파 이후 어딘가(SDK 내부 fetch 취소
-동작)가 원인.
+**조치**: `req.on('close', ...)` 대신 **`res.on('close', ...)` + `!res.writableEnded`** 로
+바꿨다(`routes/plan.js`). `res`(`ServerResponse`)는 우리가 계속 쓰는 동안은 스트림이 안
+끝난 상태이므로, 응답을 다 안 썼는데(`writableEnded === false`) `'close'`가 뜨면 그게 진짜
+연결 종료다.
+
+**조치 검증(같은 방법으로 재확인)**: 같은 스텁·같은 kill 방식으로 재확인 — `turnDelayMs=25000`
+으로 늘려 t=8s 에 curl 을 죽이자 **t=8012ms 에 즉시 abort 로 반영**(`stopReason=aborted`,
+`clientDisconnected=true`) — 킬 시점과 사실상 동시. 최초 재현 실험(`turnDelayMs=8000`, kill
+의도 시점 t≈2.5s)에서는 abort 가 턴 경계(t≈8000ms)에서야 반영됐는데, 이건 "본문 이후 close
+불발" 버그가 아니라 그 시점의 실제 kill 이 타이머 완료와 거의 동시에 일어난 우연(툴 호출 간
+실제 경과 시간이 의도보다 김)으로 보인다 — 25초 테스트에서 정확히 킬 시점에 반영된 것으로
+확인됐다.
+
+**확인 완료 후 dev 서버 종료, 잔여 프로세스 없음 확인함.**
+
+`agent_loop.test.js`의 스텁 기반 단위 테스트(§⑦ 참고)는 "signal 이 실제 abort 되면 루프가
+멈춘다"는 이미 고정해 뒀고, 이번 조치로 "그 signal 이 실제로 제때 abort 된다"까지 라이브로
+확인했다 — 두 가지가 합쳐져야 완전한 그림이었다.
 
 ---
 

@@ -51,7 +51,12 @@ function makeRunId() {
   return `r_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-function saveRecording(phase, query, attachments, events) {
+// §7 A-1(2026-09-18 후속): extraFieldSightings 는 submit_plan 이 거부한 additionalProperties
+// 위반의 경로·이름·값(앞 300자) 기록이다(web/ai/tools/definitions.js 의 submit_plan 케이스가
+// ctx.extraFieldSightings 에 쌓는다). SSE `events` 와는 별도의 최상위 키로 넣는다 — FE 는 replay
+// 시 `.events` 만 읽으므로(AI_HANDOFF.md §3.1) 이 필드를 추가해도 FE 가 보는 이벤트 형태는
+// 그대로다. 순수 서버측 진단 기록.
+function saveRecording(phase, query, attachments, events, extraFieldSightings = []) {
   try {
     mkdirSync(RECORDINGS_DIR, { recursive: true })
     const ts = new Date().toISOString().replace(/[:.]/g, '-')
@@ -64,6 +69,7 @@ function saveRecording(phase, query, attachments, events) {
       recorded_at: new Date().toISOString(),
       request: { query, attachments },
       events,
+      ...(extraFieldSightings.length ? { diagnostics: { extra_field_sightings: extraFieldSightings } } : {}),
     }
     writeFileSync(path, JSON.stringify(payload, null, 1))
   } catch (err) {
@@ -72,12 +78,17 @@ function saveRecording(phase, query, attachments, events) {
 }
 
 export async function handlePlan(req, res, env) {
+  // §7 [C] AI_FAKE_MODEL=1 이면 실제 키 없이도 뜬다(agent/loop.js 가 이 모드에서 Anthropic
+  // 클라이언트를 아예 안 만든다 — 진단 전용, fakeClient.js).
+  const fakeModel = process.env.AI_FAKE_MODEL === '1'
   const apiKey = env.ANTHROPIC_API_KEY
-  if (!apiKey) {
+  if (!apiKey && !fakeModel) {
     res.writeHead(500, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ error: 'upstream', message: 'ANTHROPIC_API_KEY 가 설정되지 않았습니다 (web/.env.local).' }))
     return
   }
+
+  const diagStart = Date.now()
 
   let body
   try {
@@ -100,7 +111,16 @@ export async function handlePlan(req, res, env) {
   let clientDisconnected = false
   let timedOut = false
 
-  req.on('close', () => {
+  // §7 [C] 실측 확정(2026-09-18, AI_FAKE_MODEL 로 재현): `req`(IncomingMessage) 는 Readable
+  // 스트림이라 요청 본문을 다 읽으면(=이 함수 위쪽 readJsonBody 가 끝나는 시점) 'close' 가
+  // 거의 즉시(t=0ms) 발화한다 — 실제 클라이언트 연결 상태와 무관하게, 딱 한 번만. 그 뒤에
+  // req.on('close', ...) 를 붙이면(옛 코드가 그랬다) 이미 지나간 이벤트라 다시는 안 불린다 —
+  // 그래서 클라이언트가 몇 분 뒤에 진짜로 끊어도 서버는 절대 알아채지 못했다(360초 상한으로만
+  // 끝남, 실측: web/ai/recordings/plan-2026-09-18T03-18-{17,32}Z.json). `res`(ServerResponse) 는
+  // 응답을 우리가 계속 쓰는 동안은 안 끝난 상태이므로, 'close' 가 응답 완료 전에 발화하면 그건
+  // 진짜 연결 종료다 — `!res.writableEnded` 로 "우리가 먼저 끝낸 정상 종료"와 구분한다.
+  res.on('close', () => {
+    if (res.writableEnded) return // 정상적으로 end() 를 부른 뒤의 close — 끊긴 게 아니다.
     clientDisconnected = true
     controller.abort()
   })
@@ -146,11 +166,12 @@ export async function handlePlan(req, res, env) {
     } else if (!clientDisconnected) {
       emit({ type: 'error', code: 'upstream', message: err?.message ?? '알 수 없는 오류가 발생했습니다.', retryable: true })
     }
-    if (record) saveRecording('plan', query, attachments, recorded)
+    if (record) saveRecording('plan', query, attachments, recorded, ctx.extraFieldSightings)
     end()
     return
   }
   clearTimeout(timeoutTimer)
+  if (fakeModel) console.error(`[jungcheck-ai][FAKE-DIAG] runAgent 반환 stopReason=${outcome.stopReason} t=${Date.now() - diagStart}ms clientDisconnected=${clientDisconnected}`)
 
   if (clientDisconnected) {
     end()
@@ -160,7 +181,7 @@ export async function handlePlan(req, res, env) {
   if (timedOut) {
     // 이미 나간 status·message_delta 는 그대로 두고, error 로 스트림을 끝낸다.
     emit({ type: 'error', code: 'upstream', message: `처리 시간이 상한(${PLAN_TIME_LIMIT_MS / 1000}초)을 초과했습니다.`, retryable: true })
-    if (record) saveRecording('plan', query, attachments, recorded)
+    if (record) saveRecording('plan', query, attachments, recorded, ctx.extraFieldSightings)
     end()
     return
   }
@@ -194,6 +215,6 @@ export async function handlePlan(req, res, env) {
       emit({ type: 'error', code: 'upstream', message: `알 수 없는 종료 상태: ${outcome.stopReason}`, retryable: true })
   }
 
-  if (record) saveRecording('plan', query, attachments, recorded)
+  if (record) saveRecording('plan', query, attachments, recorded, ctx.extraFieldSightings)
   end()
 }

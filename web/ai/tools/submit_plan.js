@@ -89,13 +89,37 @@ function formatAjvErrors(errors) {
   return (errors ?? []).map(humanizeAjvError)
 }
 
-function rawAjvErrors(errors) {
-  return (errors ?? []).map((e) => ({
-    instancePath: e.instancePath || '(root)',
-    schemaPath: e.schemaPath ?? null,
-    message: e.message ?? '',
-    params: e.params ?? {},
-  }))
+// instancePath("/data_needs/1")를 따라 plan 안의 실제 값을 찾는다. additionalProperties 오류의
+// 값 미리보기(아래)에 쓴다 — ajv 는 필드 "이름"만 params.additionalProperty 로 주고 값은 안 준다.
+function getAtPath(obj, instancePath) {
+  if (!instancePath) return obj
+  return instancePath
+    .split('/')
+    .filter(Boolean)
+    .reduce((acc, key) => (acc == null ? acc : acc[/^\d+$/.test(key) ? Number(key) : key]), obj)
+}
+
+// §7 A-1(2026-09-18 후속): 정의 안 된 필드는 지금도 거부하지만(AI_HANDOFF.md §5 "실패하면
+// 재제출/error" 조항과 충돌해 자동 통과는 적용하지 않기로 함 — docs/AI_PART_STATUS.md §7 참고),
+// "무슨 값이 왜 거부됐는지" 자체는 이전에 복구 불가능했다(2026-09-18 warnings_note 사고 때
+// 필드 이름만 로그에 남고 값은 없었다). additionalProperties 오류에 한해 실제로 거부된 필드의
+// 값(앞 300자)을 여기서 찾아 rawErrors 에 얹는다 — 모델에게 보내는 errors(문자열)에는 넣지
+// 않는다(재제출 지시가 길어질 뿐 모델이 이 값을 볼 필요는 없다), 서버 콘솔·녹화 파일 진단용.
+function rawAjvErrors(errors, plan) {
+  return (errors ?? []).map((e) => {
+    const base = {
+      instancePath: e.instancePath || '(root)',
+      schemaPath: e.schemaPath ?? null,
+      message: e.message ?? '',
+      params: e.params ?? {},
+    }
+    if (e.keyword === 'additionalProperties' && e.params?.additionalProperty) {
+      const parent = getAtPath(plan, e.instancePath)
+      const value = parent && typeof parent === 'object' ? parent[e.params.additionalProperty] : undefined
+      base.removedFieldPreview = { path: `${humanizePath(e.instancePath)}.${e.params.additionalProperty}`, name: e.params.additionalProperty, value: JSON.stringify(value).slice(0, 300) }
+    }
+    return base
+  })
 }
 
 const FIT_VALUES = new Set(['suitable', 'partial', 'substitute', 'unavailable'])
@@ -152,7 +176,7 @@ export function submitPlan(input) {
   const validate = getValidator()
   if (!validate(plan)) {
     // 구조가 깨지면 의미 검증은 의미가 없다(예: data_needs 가 배열이 아니면 .fit 을 볼 수 없다).
-    return { ok: false, errors: formatAjvErrors(validate.errors), rawErrors: rawAjvErrors(validate.errors), source: 'structure' }
+    return { ok: false, errors: formatAjvErrors(validate.errors), rawErrors: rawAjvErrors(validate.errors, plan), source: 'structure' }
   }
 
   const semanticErrors = checkSemantics(plan)
