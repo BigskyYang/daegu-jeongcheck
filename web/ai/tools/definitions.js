@@ -29,10 +29,11 @@
 // "required+nullable 조합이 없다" 테스트가 이를 잡는다.
 
 import { getDataInventory } from './get_data_inventory.js'
-import { getFieldCatalog } from './get_field_catalog.js'
+import { getFieldCatalog, loadCatalog } from './get_field_catalog.js'
 import { getDataLimitations } from './get_data_limitations.js'
 import { aggregateGrids } from './aggregate_grids.js'
 import { computeAxis } from './compute_axis.js'
+import { determineAxisFormat } from './axis_format.js'
 import { buildChart } from './build_chart.js'
 import { buildMap } from './build_map.js'
 import { buildTable } from './build_table.js'
@@ -643,13 +644,17 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
     }
     case 'compute_axis': {
       const out = computeAxis(input)
-      // format(percent|number)은 계약에 규칙이 없어 op 로 추정한다(ratio·growth_rate → percent,
-      // difference → number) — 실측 후 규칙이 다르면 여기만 고치면 된다. axis artifact 뿐 아니라
-      // ctx.axisValues 에도 같이 저장해야 한다 — build_map.js 가 type:"axis" 레이어를 만들 때
-      // 이 축을 다시 찾아 layer.format 을 채우는데(§7 [C]), 예전엔 values 만 저장해 format 이
-      // 항상 undefined 였다(2026-09-19 발견, live execute 2차 녹화에는 axis 타입 map 이 없어서
-      // 드러나지 않았던 잠재 버그 — docs/AI_PART_STATUS.md §7 [C] 참고).
-      const format = input.op === 'difference' ? 'number' : 'percent'
+      // format(percent|number) 결정 규칙(§7 [D], 2026-09-19): growth_rate 는 항상 percent,
+      // difference 는 항상 number, ratio 는 분자·분모 필드의 data_catalog.json unit 이 같으면
+      // percent·다르면 number — web/ai/tools/axis_format.js 참고. 단위 정보가 없어 기계적으로
+      // 판정 못 하면 format 자체를 안 채운다(추정 금지, CLAUDE.md 절대 원칙 3) — artifact.
+      // schema.json 의 format 은 원래 선택 필드다. axis artifact 뿐 아니라 ctx.axisValues 에도
+      // 같이 저장해야 한다 — build_map.js 가 type:"axis" 레이어를 만들 때 이 축을 다시 찾아
+      // layer.format 을 채우는데(§7 [C]), 예전엔 values 만 저장해 format 이 항상 undefined 였다
+      // (2026-09-19 발견, live execute 2차 녹화엔 axis 타입 map 이 없어서 안 드러났던 잠재
+      // 버그 — docs/AI_PART_STATUS.md §7 [C] 참고).
+      const formatResult = determineAxisFormat(input, loadCatalog())
+      const format = formatResult.format ?? undefined
       ctx.axisValues?.set(input.id, { values: out.artifact.values, format })
       // plan 단계 미리보기(§10.4 "plan 에서는 compute_axis 미리보기만 허용, artifact 는 안 만듦")
       // 는 ctx.emit 이 없다 — execute 실행 중일 때만 kind:"axis" artifact 를 조립해 낸다(§6
@@ -682,10 +687,11 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
         }
         emitArtifact(ctx, artifact)
       }
+      const formatWarn = format === undefined ? ` · format 판정 불가(${formatResult.reason})` : ''
       return {
         content: JSON.stringify(out.result),
-        detail: `값 있음 ${out.result.n} · 값 없음 ${out.result.n_null}격자`,
-        state: out.result.n_null > 0 ? 'warn' : 'done',
+        detail: `값 있음 ${out.result.n} · 값 없음 ${out.result.n_null}격자${formatWarn}`,
+        state: out.result.n_null > 0 || format === undefined ? 'warn' : 'done',
       }
     }
     case 'build_chart': {

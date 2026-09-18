@@ -8,7 +8,9 @@ import { dirname, join } from 'node:path'
 const CATALOG_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'knowledge', 'data_catalog.json')
 
 let cache = null
-function loadCatalog() {
+// export: tools/axis_format.js(§7 [D])·tools/axis_formula.js(§7 [E]) 가 같은 카탈로그를
+// 재사용한다 — 파일을 두 번 읽지 않는다.
+export function loadCatalog() {
   if (!cache) cache = JSON.parse(readFileSync(CATALOG_PATH, 'utf-8'))
   return cache
 }

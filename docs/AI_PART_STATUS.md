@@ -1133,6 +1133,73 @@ difference) → build_map(axis) 연쇄로 `layer.format`·`layer.axis_id` 가 ax
 `npm run test:ai` **130개** 통과(기존 125 + 신규 5). 라이브 호출 없음(저장된 녹화 조회 + 순수
 함수/스크립트 스텁 테스트만 사용).
 
+### ㉗ [D] compute_axis format 판정 규칙 — 기계적 규칙 + 기존 4축·신규 2축 분류표 (2026-09-19, 라이브 호출 없음)
+
+**규칙**(지시대로 구현, `web/ai/tools/axis_format.js`):
+- `growth_rate` → 항상 `percent`.
+- `difference` → 항상 `number`.
+- `ratio` → `a.fields`·`b.fields` 각 그룹의 `data_catalog.json` `unit` 이 **그룹 안에서 전부 같아야**
+  판정 가능. 그 전제가 서면 두 그룹의 unit 문자열이 같으면 `percent`, 다르면 `number`.
+- 단위 비교는 **문자열 완전일치**다(정규화 안 함) — "원/㎡"와 "원 (KRW)"처럼 의미상 가까워도
+  다른 문자열이면 다른 단위로 본다. 잘못 합치는 위험이 반대보다 크다고 판단했다.
+- 필드가 카탈로그에 없거나 한 그룹 안에서 단위가 갈리면 **판정하지 않는다** — `format` 필드
+  자체를 axis artifact 에서 빼고(`artifact.schema.json` 에서 원래 선택 필드), `compute_axis`
+  결과를 `state:"warn"`, `detail` 에 "format 판정 불가(사유)"를 남긴다. 추정해서 채우지 않는다
+  (CLAUDE.md 절대 원칙 3).
+
+**단위 정보가 없거나 애매한 필드**(그대로 목록으로 보고, 임의로 안 채움):
+- `store_cnt_food` — `axis2_value`(개·폐업 흐름)의 실제 분모지만 **data_catalog.json 에 이
+  필드 자체가 없다**(axis2_value 항목이 이미 이렇게 명시: "typology/metrics/allocation.json
+  어디에도 없는 필드, 마스터 파이프라인 내부 계산용"). 이 축을 `compute_axis` 의 표준 op 로
+  재현하려 해도 분모 단위를 알 수 없다.
+- 카탈로그의 25개 필드는 unit 이 범주/불리언/문자열/정수코드(`– (문자열)`·`bool`·`– (범주...)`·
+  `– (정수...)`)라 애초에 비율의 분자·분모로 쓸 수 있는 "수량"이 아니다: `grid_cd`, `in_daegu`,
+  `analysis_target`, `adm_dong`, `axis1_value`, `axis2_value`, `axis2_undefined_reason`,
+  `axis3_value`, `axis1_class`, `axis3_class`, `axis4_class`, `type_id`, `type_label`, `tier`,
+  `rate_c`(단위는 있지만 "decimal fraction(0/0.03/0.05만 허용)"이라 비교 대상 수량이 아니다).
+  누군가 이런 필드를 `a.fields`/`b.fields` 에 넣으면 unit 자체는 있어도(예: `axis1_class` 는
+  범주 문자열) 두 그룹이 우연히 같은 표기로 "일치"해 버릴 수 있다 — 이 규칙은 수치형 필드에만
+  쓰는 게 안전하다는 걸 여기 남겨둔다(코드로 막지는 않았다 — compute_axis 자체가 애초에 숫자
+  합산이라 범주형 필드를 넣으면 합산 단계에서 NaN 류로 이미 깨진다).
+- **문자열 완전일치의 알려진 사각지대**: `store_cnt`(unit `"개"`)와 `pay_weight`(unit
+  `"개 (점포 수)"`)는 같은 "점포 수" 의미인데 문자열이 달라 새 규칙에서는 "다른 단위"로
+  판정된다. 의도한 보수적 동작이다(§ 위 "잘못 합치는 위험" 참고) — 하지만 실제로 이 둘을 같이
+  쓸 일이 생기면 사람이 다시 봐야 한다는 뜻으로 기록해 둔다.
+
+**분류표** — 기존 4축(builtin, `compute_axis` 를 거치지 않음 — 이 축들의 format 자체는 이번
+변경으로 코드가 바뀌지 않는다, 아래는 "새 규칙을 그대로 적용했다면" 이라는 가정의 결과)과
+지난 execute 녹화(`execute-2026-09-18T12-16-24-314Z.json`)의 신규 축 2개:
+
+| 축 | 공식 | 새 규칙 판정 | 실제값 범위(analysis_target, min · median · max) |
+|---|---|---|---|
+| axis1(수요 구조) | `emp_2024`[명] / `pop_2024`[명] | ratio, 단위 일치(명=명) → **percent** | 0.0219 · 0.3613 · 233.2 |
+| axis2(개·폐업 흐름) | (`permit_open_3y`[개] − `permit_closed_3y`[개]) / `store_cnt_food`[❓] | **판정 불가** — 분모 단위 미상(위 목록) + 분자가 두 필드의 차라 `ratio`/`difference`/`growth_rate` 표준 op 어디에도 정확히 안 맞음 | -1.2857 · -0.0714 · 2.0 |
+| axis3(경쟁 압력) | `store_cnt`[개] / (`pop_2024`[명] + `emp_2024`[명]) | ratio, 분자(개) ≠ 분모(명) → **number** | 0.00415 · 0.03298 · 0.3171 |
+| axis4(고정비 부담) | 격자 내 공시지가 필지 중앙값(원/㎡, 단일 필드) | `ratio`/`difference`/`growth_rate` 대상 아님(두 필드 조합이 아니라 한 필드의 통계량) | 6,070 · 1,055,000 · 7,109,000 |
+| `aux_biz_growth`(신규) | `biz_2024`[개] / `biz_2020`[개], op=`growth_rate` | growth_rate → **percent**(무조건, 단위 비교 자체를 안 함) | -0.6115 · -0.0447 · 57.667 |
+| `aux_emp_growth`(신규) | `emp_2024`[명] / `emp_2020`[명], op=`growth_rate` | growth_rate → **percent**(무조건) | -0.8567 · -0.0234 · 38.0 |
+
+**주목할 점**: axis3 은 카탈로그의 `axis3_value` 항목 자체엔 `unit: "비율"`이라고 적혀 있지만
+(그 필드가 이미 계산된 값이라는 뜻으로 쓴 느슨한 표현), 새 규칙을 **분자·분모 원시 필드**에
+기계적으로 적용하면 `개 ≠ 명`이라 `number` 가 나온다 — "점포 수 ÷ 활동인구"는 밀도이지
+퍼센트로 읽을 성질이 아니라는 뜻에서 오히려 새 규칙 쪽이 더 맞다. axis3 은 builtin(FE 가 이미
+고정된 방식으로 그림)이라 이 발견이 코드 동작을 바꾸지는 않는다 — 그대로 보고만 한다.
+`aux_biz_growth`/`aux_emp_growth` 는 둘 다 이미 `percent` 로 나가고 있었으므로(현재 규칙도
+"difference 아니면 percent") 새 규칙으로 바뀌어도 결과가 같다 — 이번 세션의 라이브 녹화 결과
+자체는 영향받지 않는다.
+
+**코드**: `web/ai/tools/axis_format.js`(신규) — `determineAxisFormat(spec, catalog)`.
+`web/ai/tools/definitions.js` 의 `compute_axis` case 가 이 함수로 교체됐고, `ctx.axisValues` 에도
+같은 `format` 을 저장한다(§7 [C] 에서 고친 자리와 같은 곳). `web/ai/tools/get_field_catalog.js`
+의 `loadCatalog()` 를 `export` 해서 재사용한다(카탈로그를 두 번 안 읽음).
+
+**테스트**(`web/ai/tests/axis_format.test.js`, 신규 7개): growth_rate/difference 무조건 규칙,
+ratio 단위 일치/불일치(Axis 1·Axis 3 패턴 그대로 재현), 그룹 내 단위 갈림·카탈로그에 없는
+필드일 때 판정 안 하는지, `definitions.js` 통합으로 판정 불가 시 artifact 에 `format` 키
+자체가 없고 `state:warn`·`ctx.axisValues` 에도 `format` 이 없는지.
+
+`npm run test:ai` **137개** 통과(기존 130 + 신규 7). 라이브 호출 없음.
+
 ## 8. FE에 아직 답을 못 받은 것
 
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를
