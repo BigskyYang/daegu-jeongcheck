@@ -56,6 +56,12 @@ export async function runAgent({
   const usage = EMPTY_USAGE()
   const finalToolNameSet = new Set(finalToolNames)
   let nudges = 0
+  // §1(2026-09-19): 제출 도구(submit_plan/submit_report)를 부르는 턴이 여러 번(거부→재제출)
+  // 있어도 텍스트는 "첫 번째" 그 턴에서만 emit 한다 — 실측(2026-09-18 라이브)에서 재제출 턴의
+  // "계획 제출 형식 오류를 고쳐 다시 제출합니다" 같은 내부 재시도 사정이 그대로 사용자 화면에
+  // 노출됐다. 첫 제출이 거부돼도 첫 턴의 설명(요청을 어떻게 이해했는지)은 여전히 유효하므로
+  // 유지하고, 재제출 턴은 검증·재시도 로직에는 전혀 영향을 주지 않은 채 텍스트만 버린다.
+  let finalToolTextSent = false
 
   while (true) {
     if (signal.aborted) return { stopReason: 'aborted', usage }
@@ -125,9 +131,15 @@ export async function runAgent({
     // "마지막 턴" = 제출 도구(submit_plan/submit_report)를 부른 턴, 또는 도구 호출이 아예
     // 없는 턴(end_turn — 넛지로 이어지든 진짜 끝이든, 그 시점까지의 설명은 보여줄 가치가 있다).
     // 그 밖의(중간 조사용) 도구 호출 턴에서 모인 텍스트는 버린다.
-    const isFinalTurn = toolUses.length === 0 || toolUses.some((tu) => finalToolNameSet.has(tu.name))
+    const isFinalToolCall = toolUses.some((tu) => finalToolNameSet.has(tu.name))
+    const isFinalTurn = toolUses.length === 0 || isFinalToolCall
     if (isFinalTurn && turnText) {
-      emit({ type: 'message_delta', text: turnText })
+      // §1: 제출 도구를 부른 턴은 "처음 한 번만" 내보낸다. 도구 호출 없이 끝나는 턴(넛지·
+      // end_turn)은 이 제한과 무관하다 — 애초에 재제출 시나리오가 아니다.
+      if (!isFinalToolCall || !finalToolTextSent) {
+        emit({ type: 'message_delta', text: turnText })
+        if (isFinalToolCall) finalToolTextSent = true
+      }
     }
 
     if (toolUses.length === 0) {

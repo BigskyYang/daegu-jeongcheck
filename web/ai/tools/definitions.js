@@ -340,9 +340,12 @@ export const TOOL_DEFINITIONS = {
       '⚠️ data_needs[].fit 이 "suitable" 이 아닌 항목(partial/substitute/unavailable)은 반드시 ' +
       'data_request 를 채워야 한다(§5.1) — 이걸 빠뜨리는 것이 재제출의 흔한 원인이다. 제출 전에 ' +
       'data_needs 를 훑어 fit≠suitable 인데 data_request 가 없는 항목이 없는지 확인할 것. ' +
-      '⚠️ 아래 스키마에 정의된 필드 외에는 어떤 필드도 추가하지 않는다(예: warnings_note 같은 ' +
-      '이름을 지어내지 않는다) — 정의에 없는 필드가 하나라도 있으면 전체가 거부되어 재제출해야 ' +
-      '한다. 못다 한 설명은 이미 있는 자리에 쓴다: 판정 이유는 reason, 항목별 경고는 ' +
+      '⚠️ data_needs[] 항목은 아래 필드만 쓴다 — id, need, fit, sources, reason, warnings, ' +
+      'decision_required, default_decision, (해당할 때만) substitute, data_request. 이 목록에 ' +
+      '없는 필드는 절대 추가하지 않는다 — 정의에 없는 필드가 하나라도 있으면 data_needs 전체가 ' +
+      '아니라 plan 전체가 거부되어 재제출해야 한다(실제로 warnings_note·decision_note 같은 ' +
+      '이름을 지어내 재시도를 유발한 사례가 반복됐다). 못다 한 설명은 이미 있는 자리에 쓴다: ' +
+      '판정 이유·결정(default_decision)을 고른 이유는 모두 reason 에, 항목별 경고는 ' +
       'warnings[](필요하면 항목을 하나 더 추가), 대체 지표 설명은 substitute.caveat.',
     // ⚠️ strict:false — §7 은 "모든 도구는 strict:true"라고 하지만, 실측(2026-09-16 live 1차
     // 실행)에서 Plan 전체를 strict 로 걸면 API 가 "The compiled grammar is too large" 400 을

@@ -187,3 +187,59 @@ test('§③ message_delta: 마지막 턴(submit_plan 을 부르는 턴)의 텍�
   // 중간 턴의 텍스트가 어떤 이벤트에도 섞여 나오지 않았는지 전체를 훑어 확인한다.
   assert.ok(!JSON.stringify(events).includes('자료를 확인하겠습니다'), '중간 조사 턴의 텍스트가 emit 됐다')
 })
+
+// §1(2026-09-19): 첫 제출이 거부되고 재제출이 통과하는 시나리오 — 실측(2026-09-18 라이브)에서
+// "계획 제출 형식 오류를 고쳐 다시 제출합니다" 같은 재제출 턴의 내부 사정 문구가 그대로
+// message_delta 로 나갔다. 첫 턴의 설명은 유지하고, 재제출 턴의 텍스트는 검증·재시도 로직과
+// 무관하게 버려지는지 고정한다.
+test('§1 첫 제출이 거부되고 재제출이 통과해도 message_delta 는 첫 턴 텍스트 하나만 나간다', async () => {
+  const events = []
+  const client = createScriptedFakeClient([
+    {
+      textChunks: ['요청을 이렇게 이해했습니다. ', '계획을 준비했습니다.'], // 유지돼야 함
+      message: makeMessage({
+        stopReason: 'tool_use',
+        content: [{ type: 'tool_use', id: 't1', name: 'submit_plan', input: { plan: { bad: true } } }],
+      }),
+    },
+    {
+      // 실측 재현 문구 — 화면에 나가면 안 된다.
+      textChunks: ['계획 제출 형식 오류를 고쳐 ', '다시 제출합니다.'],
+      message: makeMessage({
+        stopReason: 'tool_use',
+        content: [{ type: 'tool_use', id: 't2', name: 'submit_plan', input: { plan: { bad: false } } }],
+      }),
+    },
+  ])
+
+  let submitPlanCalls = 0
+  const outcome = await runAgent({
+    apiKey: 'test',
+    system: [],
+    tools: [],
+    messages: [{ role: 'user', content: 'q' }],
+    executeTool: async (name) => {
+      if (name !== 'submit_plan') return { content: '{}', detail: 'ok', state: 'done' }
+      submitPlanCalls++
+      // 실제 definitions.js 의 submit_plan 계약과 같다 — 검증 실패는 terminate 없이 오류만
+      // 낸다(재시도 여지를 남김), 통과하면 terminate 로 루프를 끝낸다.
+      if (submitPlanCalls === 1) {
+        return { content: JSON.stringify({ ok: false, errors: ['형식 오류'] }), detail: '검증 오류 1건', state: 'error' }
+      }
+      return { content: JSON.stringify({ ok: true }), detail: '통과', state: 'done', terminate: true, payload: { ok: true, plan: {} } }
+    },
+    emit: (e) => events.push(e),
+    signal: new AbortController().signal,
+    createClient: () => client,
+    finalToolNames: ['submit_plan'],
+  })
+
+  assert.equal(submitPlanCalls, 2)
+  assert.equal(outcome.stopReason, 'terminated')
+  assert.equal(client.callCount(), 2)
+
+  const deltas = events.filter((e) => e.type === 'message_delta')
+  assert.equal(deltas.length, 1, `message_delta 는 정확히 1개여야 한다 (받은 것: ${JSON.stringify(deltas)})`)
+  assert.equal(deltas[0].text, '요청을 이렇게 이해했습니다. 계획을 준비했습니다.')
+  assert.ok(!JSON.stringify(events).includes('다시 제출합니다'), '재제출 턴의 텍스트가 emit 됐다')
+})
