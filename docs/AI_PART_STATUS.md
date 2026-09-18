@@ -1325,15 +1325,100 @@ FE 확인: `format` 이 없으면 화면 범례가 소수(0.35 등)로 나온다
 
 `npm run test:ai` **150개** 통과(기존 148 + 갱신 1 + 신규 2). 라이브 호출 없음.
 
+### ㉚ [E-2] saved_assets 재사용 가능하게 — definition 노출 (2026-09-20, 라이브 호출 없음)
+
+§7㉘([E])에서 발견한 문제를 고쳤다: `get_data_inventory(scope:"generated")` 가 `saved_assets`
+항목의 `definition` 을 빼고 `{id, kind, name, description, source}` 만 돌려주고 있었다 —
+모델이 "정의가 같을 때만 재사용"을 판단하려 해도 비교할 대상 자체가 없었다.
+
+- `web/ai/tools/get_data_inventory.js`: `savedAssets.map()` 에 `a.definition` 을 그대로
+  전달하는 스프레드를 추가했다(`a.definition !== undefined` 일 때만 — FE 가 아직 안 보내는
+  구버전이면 필드 자체를 생략, `null` 로 안 채운다). 서버는 이 값을 검증·가공하지 않고 FE 가
+  보낸 그대로 통과시킬 뿐이다 — 그 축이 실제로 이 정의대로 계산됐는지는 여전히 "AI 생성·검증
+  전" caution 으로 표시한다(안 바뀜).
+- `web/ai/agent/systemPrompt.js` 의 "자료를 찾는 순서" — "정의가 요청과 같을 때만 재사용"이라는
+  문구가 정확히 뭘 비교하라는 건지 불명확했다. **"definition.spec(AxisSpec: op·a.fields·
+  b.fields·population) 을 지금 만들려는 축과 직접 비교한다 — 이름·설명이 비슷해 보여도 spec 이
+  하나라도 다르면 새로 계산한다"** 로 구체화했다. 이 문구는 `systemPrompt.js` 안에 한 곳만
+  있었다(중복 없음) — 그 한 곳을 정본으로 보강했다. `docs/AI_HANDOFF.md` §4.1·§9 의 같은 취지
+  문구는 문서(계약)라 별개로 두되, 내용 자체는 이미 어긋나지 않는다.
+
+**테스트**: `catalog_and_inventory.test.js` 에 `get_data_inventory` 단위 테스트 2개(definition
+그대로 통과·definition 없으면 필드 자체가 없음) 추가. 신규
+`web/ai/tests/saved_assets_reuse.test.js`(3개) — `handlePlan()` 전체를 스크립트 스텁으로 돌려
+(1) `get_data_inventory` 의 실제 tool_result 에 저장된 축의 `definition.spec` 이 실려 있는지,
+(2) **시나리오 A(재사용)**: 모델(스크립트)이 저장된 것과 완전히 같은 `spec` 으로 `submit_plan`
+을 제출하면 정상 통과하고 `plan.axes[0].spec` 이 저장된 `definition.spec` 과 정확히 같은지,
+(3) **시나리오 B(신규 계산)**: 모델이 `compute_axis` 로 다른 `spec`(예: `population` 은 같지만
+`op`·`b.fields` 가 다름)을 미리보기 계산한 뒤 그 다른 `spec` 으로 제출해도 정상 통과하고,
+`plan.axes[0].spec` 이 저장된 것과 다른지. 재사용 여부 자체는 모델 판단이라 서버가 강제하지
+않지만, "비교할 정보가 실제로 전달되고 두 경로 모두 파이프라인이 깨지지 않는다"는 것을 고정한다.
+
+`npm run test:ai` **155개** 통과(기존 150 + 신규 5). 라이브 호출 없음.
+
+### ㉛ [E-3] 보고 — data_catalog.json 필드 한글 이름 51개 표 (2026-09-20, 수정 없음)
+
+지시대로 코드·문서 수정은 없고 보고만 한다. **애매해서 이름을 못 붙인 필드는 없었다**(§7㉘에
+이미 적은 것과 동일한 결론 — 51개 전부 기존 `meaning` 문구가 충분히 구체적이었다).
+
+| 필드명 | 한글 이름 | 단위 |
+|---|---|---|
+| `grid_cd` | 격자 코드 | – (문자열) |
+| `in_daegu` | 대구 내부 여부 | bool |
+| `analysis_target` | 분석 대상 여부 | bool |
+| `adm_dong` | 행정동명 | – (문자열) |
+| `axis1_value` | 수요 구조 | 비율 |
+| `axis2_value` | 개·폐업 흐름 | 비율 |
+| `axis2_undefined_reason` | 개·폐업 흐름 미관측 사유 | – (문자열) |
+| `axis3_value` | 경쟁 압력 | 비율 |
+| `axis4_value` | 고정비 부담 | 원/㎡ |
+| `axis1_class` | 수요 구조 등급 | – (범주: 高/低) |
+| `axis3_class` | 경쟁 압력 등급 | – (범주: 高/低) |
+| `axis4_class` | 고정비 부담 등급 | – (범주: 高/低) |
+| `type_id` | 상권 유형 번호 | – (정수 1~8) |
+| `type_label` | 상권 유형명 | – (문자열) |
+| `pop_2018`~`pop_2024`(7개) | "OOOO년 인구" | 명 |
+| `biz_2018`~`biz_2024`(7개) | "OOOO년 사업체 수" | 개 |
+| `emp_2018`~`emp_2024`(7개) | "OOOO년 종사자 수" | 명 |
+| `store_cnt` | 점포 수 | 개 |
+| `store_cnt_raw` | 점포 수(필터 전) | 개 |
+| `permit_open_cnt` | 영업중 음식점 수 | 개 |
+| `permit_closed_cnt` | 폐업 음식점 수(전체기간) | 개 |
+| `permit_open_1y` | 최근 1년 개업 수 | 개 |
+| `permit_closed_1y` | 최근 1년 폐업 수 | 개 |
+| `permit_open_3y` | 최근 3년 개업 수 | 개 |
+| `permit_closed_3y` | 최근 3년 폐업 수 | 개 |
+| `permit_age_median` | 업력 중앙값 | 년 |
+| `permit_age_p25` | 업력 25분위 | 년 |
+| `permit_age_p75` | 업력 75분위 | 년 |
+| `tier` | 우선순위 등급 | – (정수 0/1/2) |
+| `rate_c` | 추가 캐시백률 | decimal fraction(0/0.03/0.05만 허용) |
+| `pay_weight` | 가맹 가능 점포 수 | 개(점포 수) |
+| `pay_amount_krw` | 추정 결제액 | 원(KRW) |
+| `budget_c_krw` | 캐시백 배정액 | 원(KRW) |
+
+(연도별 반복 3그룹 21개를 각각 한 줄로 요약했다 — 실제 파일에는 21개 행이 각각 따로 있다.
+전체 원문은 `web/ai/knowledge/data_catalog.json` 의 `fields.<필드명>.label`/`unit`.)
+
+**§8 에 새로 추가한 FE 질문 전문**(이번 세션, §7㉙[D-2]에서 추가):
+
+> (2026-09-20, §7㉙ [D-2] 확인 중 발견) axis1(수요 구조) 값이 `pop_2024`(거주인구) 마스킹 하한
+> 영향으로 최대 233.2(중앙값의 약 645배)까지 간다 — `percent` 로 표시하면 23,320% 짜리 범례가
+> 나온다는 뜻이다. 격자 통계 자체의 알려진 한계(CLAUDE.md 절대 원칙, SGIS 소규모값 마스킹)라
+> 값을 고치거나 자르는 건 이 파트(데이터 분석) 판단이 아니라고 보고, format 자체(`percent`)도
+> 지시대로 그대로 뒀다 — 다만 화면에서 이런 극단값을 어떻게 보여줄지(상한 클리핑·로그 스케일·
+> 범례에 "이상치 포함" 안내 등)는 FE 판단이 필요해 보여 질문으로만 남긴다.
+
+(§7㉘[E] 에서 추가했던 `saved_assets.definition` 질문은 이번 §7㉚[E-2]에서 코드로 해결해
+질문 목록에서 뺐다 — 위 §8 취소선 참고.)
+
 ## 8. FE에 아직 답을 못 받은 것
 
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를
   코드로 강제할지 — 현재는 systemPrompt 판단 영역에 두었고 검증은 넣지 않음
-- (2026-09-19, §7㉘ [E] 확인 중 발견) `get_data_inventory(scope:"generated")` 가 `saved_assets`
-  를 `{id, kind, name, description, source}` 로만 돌려주고 §4.1 계약에 있는 `definition` 필드를
-  빼고 있다 — 모델이 "정의가 같을 때만 재사용"(§9)을 판단하려 해도 비교할 정의 자체를 볼 수
-  없는 상태다. `definition` 을 그대로 노출할지, 토큰을 아끼려면 요약만 줄지 FE 판단 필요
-  (이번 지시 범위 밖이라 고치지 않고 보고만 함).
+- ~~(2026-09-19, §7㉘ [E] 확인 중 발견) `get_data_inventory(scope:"generated")` 가 `saved_assets`
+  의 `definition` 필드를 빼고 있다~~ → **§7㉚ [E-2](2026-09-20)에서 고침** — `definition` 을
+  그대로 통과시키도록 수정했다(질문 종료, 아래 §7㉚ 참고).
 - (2026-09-20, §7㉙ [D-2] 확인 중 발견) axis1(수요 구조) 값이 `pop_2024`(거주인구) 마스킹 하한
   영향으로 최대 233.2(중앙값의 약 645배)까지 간다 — `percent` 로 표시하면 23,320% 짜리 범례가
   나온다는 뜻이다. 격자 통계 자체의 알려진 한계(CLAUDE.md 절대 원칙, SGIS 소규모값 마스킹)라

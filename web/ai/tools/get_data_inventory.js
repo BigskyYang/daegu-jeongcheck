@@ -1,6 +1,13 @@
 // docs/AI_HANDOFF.md §7 get_data_inventory. plan 전용.
 // scope="generated" 는 검증된 분석 산출물(4축·유형·배분) + 요청의 saved_assets(ctx.savedAssets)를
 // 포함한다(§4.1, §9-13 — 생성 자료를 raw 보다 먼저 본다). scope="raw" 는 data/ 원본 트리 요약이다.
+//
+// §7 [E-2](2026-09-20): saved_assets 각 항목의 definition 을 그대로 돌려준다 — 예전엔
+// {id,kind,name,description,source} 만 내보내 definition 이 통째로 빠졌다(§4.1 계약은
+// {id,kind,name,description,definition}). 모델이 "정의가 같을 때만 재사용"(systemPrompt.js
+// 의 "자료를 찾는 순서")을 판단하려면 비교할 definition.spec 자체가 있어야 한다 — 서버는
+// FE 가 보낸 값을 그대로 통과시킬 뿐 스스로 만들거나 검증하지 않는다(그 축이 실제로 이
+// definition 대로 계산됐는지는 "AI 생성·검증 전" caution 으로 이미 표시한다).
 
 import { loadData } from '../data/load.js'
 
@@ -69,6 +76,9 @@ export function getDataInventory(input = {}, ctx = {}) {
       name: a.name,
       description: a.description,
       source: 'saved_by_user',
+      // FE 가 안 보냈으면(구버전 클라이언트 등) 필드 자체를 생략한다 — null 로 채우지 않는다
+      // (CLAUDE.md 절대 원칙 3, "모르는 것은 확인 필요로 표기").
+      ...(a.definition !== undefined ? { definition: a.definition } : {}),
     })),
   ].filter((item) => matchesSearch(item, search))
 

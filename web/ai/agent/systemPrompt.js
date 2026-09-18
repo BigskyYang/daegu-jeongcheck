@@ -210,8 +210,11 @@ submit_plan 검증은 in_scope: false 인데 out_of_scope 가 비어 있으면 �
 ## 자료를 찾는 순서 — 기존 축에 억지로 끼워맞추지 않는다
 
 순서는 다음과 같다: (1) 검증된 분석 산출물(4축·유형·tier·배분) → (2) 사용자가 저장한 AI 생성
-자료(saved_assets — get_data_inventory(scope:"generated") 결과에 포함됨. 정의가 요청과 같을
-때만 재사용하고 "AI 생성·검증 전" caution 을 붙인다) → (3) metrics 필드로 새 축 계산
+자료(saved_assets — get_data_inventory(scope:"generated") 결과에 포함됨. **재사용 판정은
+definition.spec(AxisSpec: op·a.fields·b.fields·population) 을 지금 만들려는 축과 직접 비교한다
+— 이름·설명이 비슷해 보여도 spec 이 하나라도 다르면(예: 같은 비율 개념이라도 population 이
+다르면) 새로 계산한다, 서버는 이 비교를 대신 해주지 않는다.** 같은 spec 이면 재사용하고 "AI
+생성·검증 전" caution 을 붙인다) → (3) metrics 필드로 새 축 계산
 (compute_axis) → (4) 보유 자료(data/ 원본. 원본 재가공은 이 시스템 범위 밖이므로 여기서 막히면
 data_request 또는 out_of_scope).
 

@@ -47,3 +47,23 @@ test('get_data_inventory: search 로 필터링된다', () => {
   assert.ok(generated.some((g) => g.id === 'axis3'))
   assert.equal(generated.length, 1)
 })
+
+// §7 [E-2](2026-09-20): saved_assets 의 definition 을 예전엔 통째로 빼고 돌려줬다(§4.1 계약은
+// {id,kind,name,description,definition}인데 source 로 바뀌치기됐었다) — 모델이 "정의가 같을
+// 때만 재사용"을 판단하려면 비교할 definition.spec 자체가 필요하다. 그대로 통과하는지 고정한다.
+test('get_data_inventory: §7 E-2 saved_assets 의 definition 을 그대로 돌려준다(재사용 판정에 필요)', () => {
+  const spec = { id: 'saved_x', name: '저장된 축', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }
+  const savedAssets = [{ id: 'saved_x', kind: 'axis', name: '저장된 축', description: '설명', definition: { spec } }]
+  const { generated } = getDataInventory({ scope: 'generated' }, { savedAssets })
+  const found = generated.find((g) => g.id === 'saved_x')
+  assert.ok(found)
+  assert.deepEqual(found.definition, { spec })
+})
+
+test('get_data_inventory: definition 을 안 준 saved_asset(구버전 클라이언트 등)은 definition 필드 자체가 없다(null 로 채우지 않음)', () => {
+  const savedAssets = [{ id: 'saved_y', kind: 'axis', name: '이름만 있는 축', description: '설명' }]
+  const { generated } = getDataInventory({ scope: 'generated' }, { savedAssets })
+  const found = generated.find((g) => g.id === 'saved_y')
+  assert.ok(found)
+  assert.equal('definition' in found, false)
+})
