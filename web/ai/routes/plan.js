@@ -28,7 +28,9 @@ const PLAN_TIME_LIMIT_MS = 360_000
 const PLAN_MAX_TOKENS = 32_000
 const NUDGE_MESSAGE = '아직 계획을 제출하지 않았습니다. submit_plan 도구로 계획을 제출해 주세요.'
 
-export async function handlePlan(req, res, env) {
+// §7 [C]/A-1 패턴(routes/execute.js 와 동일) — 테스트 전용 주입점. 운영 경로(vitePlugin.js)는
+// 이 인자를 넘기지 않으므로 동작은 그대로다.
+export async function handlePlan(req, res, env, { createClient } = {}) {
   // §7 [C] AI_FAKE_MODEL=1 이면 실제 키 없이도 뜬다(agent/loop.js 가 이 모드에서 Anthropic
   // 클라이언트를 아예 안 만든다 — 진단 전용, fakeClient.js).
   const fakeModel = process.env.AI_FAKE_MODEL === '1'
@@ -81,7 +83,14 @@ export async function handlePlan(req, res, env) {
   const messages = [{ role: 'user', content: userContent }]
 
   const doSaveRecording = () =>
-    saveRecording({ phase: 'plan', query, request: { query, attachments }, events: recorded, extraFieldSightings: ctx.extraFieldSightings })
+    saveRecording({
+      phase: 'plan',
+      query,
+      request: { query, attachments },
+      events: recorded,
+      extraFieldSightings: ctx.extraFieldSightings,
+      strippedFields: ctx.strippedFields,
+    })
 
   let outcome
   try {
@@ -97,6 +106,7 @@ export async function handlePlan(req, res, env) {
       nudgeMessage: NUDGE_MESSAGE,
       maxNudges: 1,
       finalToolNames: ['submit_plan'],
+      ...(createClient ? { createClient } : {}),
     })
   } catch (err) {
     clearTimeout(timeoutTimer)

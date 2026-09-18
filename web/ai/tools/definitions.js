@@ -431,11 +431,12 @@ export const TOOL_DEFINITIONS = {
       'data_needs 를 훑어 fit≠suitable 인데 data_request 가 없는 항목이 없는지 확인할 것. ' +
       '⚠️ data_needs[] 항목은 아래 필드만 쓴다 — id, need, fit, sources, reason, warnings, ' +
       'decision_required, default_decision, (해당할 때만) substitute, data_request. 이 목록에 ' +
-      '없는 필드는 절대 추가하지 않는다 — 정의에 없는 필드가 하나라도 있으면 data_needs 전체가 ' +
-      '아니라 plan 전체가 거부되어 재제출해야 한다(실제로 warnings_note·decision_note 같은 ' +
-      '이름을 지어내 재시도를 유발한 사례가 반복됐다). 못다 한 설명은 이미 있는 자리에 쓴다: ' +
-      '판정 이유·결정(default_decision)을 고른 이유는 모두 reason 에, 항목별 경고는 ' +
-      'warnings[](필요하면 항목을 하나 더 추가), 대체 지표 설명은 substitute.caveat.',
+      '없는 필드는 절대 추가하지 않는다(실제로 warnings_note·decision_note 같은 이름을 지어낸 ' +
+      '사례가 반복됐다) — 정의에 없는 필드만 있으면 서버가 조용히 지우고 통과시키지만, 다른 ' +
+      '오류가 하나라도 섞이면 plan 전체가 거부되어 재제출해야 한다. 설명을 더 쓰고 싶으면 필드를 ' +
+      '지어내지 말고 이미 있는 자리에 쓴다: 판정 이유·결정(default_decision)을 고른 이유는 모두 ' +
+      'reason 에, 항목별 경고는 warnings[].text(필요하면 항목을 하나 더 추가), 대체 지표 설명은 ' +
+      'substitute.caveat.',
     // ⚠️ strict:false — §7 은 "모든 도구는 strict:true"라고 하지만, 실측(2026-09-16 live 1차
     // 실행)에서 Plan 전체를 strict 로 걸면 API 가 "The compiled grammar is too large" 400 을
     // 낸다(이 스키마 하나만 non-strict 로 바꾸면 해소됨 — 아래 재현 기록). 실제 구조 검증은
@@ -716,8 +717,6 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
     case 'submit_plan': {
       // 최초 1회 + 재제출 최대 2회 = 총 3회까지 허용(§5, §10.4 "재제출시키거나(최대 2회)").
       const MAX_ATTEMPTS = 3
-      ctx.submitPlanAttempts = (ctx.submitPlanAttempts ?? 0) + 1
-      const attempt = ctx.submitPlanAttempts
 
       // "소요 시간" = 이 시도의 tool_use 가 도착하기까지 모델이 쓴 시간(생성+네트워크). 직전
       // 체크포인트(런 시작, 또는 직전 시도의 처리 완료 시각)부터 지금까지를 잰다 — 두 체크포인트
@@ -727,7 +726,26 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
       const elapsedMs = now - checkpoint
       ctx.submitPlanLastCheckpoint = now
 
-      const { ok, errors, rawErrors = [], source } = submitPlan(input)
+      const { ok, errors, rawErrors = [], source, plan: cleanedPlan, stripped } = submitPlan(input, { allowStrip: true })
+
+      // §7 A-1(AI_HANDOFF.md §5 예외): 정의 안 된 필드만 있어 서버가 조용히 지우고 통과시킨
+      // 경우는 "재제출"이 아니다 — 시도 횟수에 넣지 않는다. 지운 내용은 서버 콘솔·녹화 파일
+      // 최상위 stripped_fields 에만 남긴다(SSE·화면에는 절대 안 나간다 — 아래 return 의
+      // content/detail 에 stripped 관련 문구를 넣지 않는 이유).
+      const isTransparentStrip = ok && Array.isArray(stripped) && stripped.length > 0
+      if (!isTransparentStrip) {
+        ctx.submitPlanAttempts = (ctx.submitPlanAttempts ?? 0) + 1
+      }
+      const attempt = ctx.submitPlanAttempts ?? 0
+
+      if (isTransparentStrip) {
+        console.log(`[jungcheck-ai] submit_plan: 정의 안 된 필드 ${stripped.length}건 자동 제거 후 통과 (재제출 횟수 미포함)`)
+        for (const s of stripped) {
+          console.log(`  → 제거됨: path=${s.path} value(앞 300자)=${s.value}`)
+        }
+        ctx.strippedFields = ctx.strippedFields ?? []
+        ctx.strippedFields.push(...stripped)
+      }
 
       // 개발용 로그 — SSE 로는 내보내지 않는다. 실패 원인(구조 vs 의미, 정확히 어느 필드)과
       // 재작성에 걸린 시간을 모아야 §5 재제출 흐름을 튜닝할 수 있다.
@@ -756,12 +774,14 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
       }
 
       if (ok) {
+        // 스트립이 있었다면 cleanedPlan(정의 안 된 필드가 빠진 복제본)을 쓴다 — input.plan 을
+        // 그대로 쓰면 지운 필드가 되살아나 이후 plan 이벤트·execute 재검증에 다시 나타난다.
         return {
           content: JSON.stringify({ ok: true }),
           detail: '계획 검증 통과',
           state: 'done',
           terminate: true,
-          payload: { ok: true, plan: input.plan },
+          payload: { ok: true, plan: cleanedPlan ?? input.plan },
         }
       }
       const exhausted = ctx.submitPlanAttempts >= MAX_ATTEMPTS

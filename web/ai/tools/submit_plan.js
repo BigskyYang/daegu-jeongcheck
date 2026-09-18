@@ -99,12 +99,13 @@ function getAtPath(obj, instancePath) {
     .reduce((acc, key) => (acc == null ? acc : acc[/^\d+$/.test(key) ? Number(key) : key]), obj)
 }
 
-// §7 A-1(2026-09-18 후속): 정의 안 된 필드는 지금도 거부하지만(AI_HANDOFF.md §5 "실패하면
-// 재제출/error" 조항과 충돌해 자동 통과는 적용하지 않기로 함 — docs/AI_PART_STATUS.md §7 참고),
-// "무슨 값이 왜 거부됐는지" 자체는 이전에 복구 불가능했다(2026-09-18 warnings_note 사고 때
-// 필드 이름만 로그에 남고 값은 없었다). additionalProperties 오류에 한해 실제로 거부된 필드의
-// 값(앞 300자)을 여기서 찾아 rawErrors 에 얹는다 — 모델에게 보내는 errors(문자열)에는 넣지
-// 않는다(재제출 지시가 길어질 뿐 모델이 이 값을 볼 필요는 없다), 서버 콘솔·녹화 파일 진단용.
+// §7 A-1(2026-09-19 후속, FE 합의로 방침 변경 — AI_HANDOFF.md §5 예외 참고): ajv 오류가 전부
+// additionalProperties 면(submitPlan 의 allowStrip 옵션이 켜져 있을 때만, 아래 stripAdditional
+// 참고) 그 필드들을 지우고 조용히 통과시킨다. 그 경로가 아닐 때(다른 오류가 섞였거나 allowStrip
+// 이 꺼져 있을 때)는 여전히 거부한다 — "무슨 값이 왜 거부됐는지"는 2026-09-18 warnings_note
+// 사고(필드 이름만 로그에 남고 값은 없었다) 이후로 값(앞 300자)까지 rawErrors 에 얹는다. 모델에게
+// 보내는 errors(문자열)에는 넣지 않는다(재제출 지시가 길어질 뿐 모델이 이 값을 볼 필요는 없다),
+// 서버 콘솔·녹화 파일 진단용.
 function rawAjvErrors(errors, plan) {
   return (errors ?? []).map((e) => {
     const base = {
@@ -120,6 +121,27 @@ function rawAjvErrors(errors, plan) {
     }
     return base
   })
+}
+
+// §7 A-1: ajv 에러가 전부 additionalProperties 일 때, plan 의 복제본에서 그 필드들을 지운다.
+// - 원본 plan 은 건드리지 않는다(복제본에서만 지운다) — 실패해도 호출부의 input.plan 은 그대로다.
+// - ajv 의 전역 removeAdditional 옵션은 쓰지 않는다 — additionalProperties 오류로 지목된 그
+//   경로만, 그 필드만 지운다(형 변환·기본값 채우기 없음).
+// - 지운 뒤 구조 검증이 다시 실패하면(이론상 없어야 하지만 방어적으로) 스트립을 포기하고 null.
+function stripAdditionalProperties(plan, errors, validate) {
+  const cleaned = structuredClone(plan)
+  const stripped = []
+  for (const e of errors) {
+    const key = e.params?.additionalProperty
+    if (key == null) continue
+    const parent = getAtPath(cleaned, e.instancePath)
+    if (parent && typeof parent === 'object' && Object.prototype.hasOwnProperty.call(parent, key)) {
+      stripped.push({ path: `${humanizePath(e.instancePath)}.${key}`, value: JSON.stringify(parent[key]).slice(0, 300) })
+      delete parent[key]
+    }
+  }
+  if (!validate(cleaned)) return null // 방어적 — 지운 뒤에도 구조가 깨지면 스트립 포기
+  return { cleaned, stripped }
 }
 
 const FIT_VALUES = new Set(['suitable', 'partial', 'substitute', 'unavailable'])
@@ -169,14 +191,32 @@ function formatSemanticErrors(errors) {
   return errors.map((e) => `${humanizePath(e.instancePath)} ${e.message}`.trim())
 }
 
-export function submitPlan(input) {
+// opts.allowStrip: §7 A-1 예외를 적용할지. submit_plan 도구(모델 출력)에서만 true 로 부른다 —
+// execute 가 FE 로부터 받은 plan 을 재검증할 때는 기본값(false)으로 둬 지금처럼 그냥 거부한다
+// (AI_HANDOFF.md §5 예외 문단 "이 예외는 submit_plan(모델 출력)에만 적용된다").
+export function submitPlan(input, opts = {}) {
+  const { allowStrip = false } = opts
   const plan = input?.plan
   if (!plan) return { ok: false, errors: ['plan 이 없음'], rawErrors: [], source: 'missing' }
 
   const validate = getValidator()
   if (!validate(plan)) {
+    const errors = validate.errors
+    const allAdditionalProps = errors.length > 0 && errors.every((e) => e.keyword === 'additionalProperties')
+    if (allowStrip && allAdditionalProps) {
+      const stripResult = stripAdditionalProperties(plan, errors, validate)
+      if (stripResult) {
+        const semanticErrors = checkSemantics(stripResult.cleaned)
+        if (!semanticErrors.length) {
+          return { ok: true, plan: stripResult.cleaned, stripped: stripResult.stripped }
+        }
+        // 지운 뒤 구조는 통과했지만 의미 검증에서 걸림 — 스트립을 성공으로 보고하지 않는다
+        // (전부 지운 채로 통과시키는 게 아니라, 남은 문제를 모델이 고치게 한다).
+        return { ok: false, errors: formatSemanticErrors(semanticErrors), rawErrors: semanticErrors, source: 'semantic' }
+      }
+    }
     // 구조가 깨지면 의미 검증은 의미가 없다(예: data_needs 가 배열이 아니면 .fit 을 볼 수 없다).
-    return { ok: false, errors: formatAjvErrors(validate.errors), rawErrors: rawAjvErrors(validate.errors, plan), source: 'structure' }
+    return { ok: false, errors: formatAjvErrors(errors), rawErrors: rawAjvErrors(errors, plan), source: 'structure' }
   }
 
   const semanticErrors = checkSemantics(plan)

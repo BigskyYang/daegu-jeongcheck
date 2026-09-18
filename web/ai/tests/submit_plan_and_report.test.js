@@ -385,13 +385,8 @@ test('submit_plan: data_needs[] 에 스키마에 없는 warnings_note 필드가 
   assert.deepEqual(accepted, { ok: true })
 })
 
-// §7 A-1(2026-09-18 후속): additionalProperties 위반은 여전히 거부한다 — "정의 안 된 필드는
-// 서버가 떼어내고 통과시키는" 처리는 AI_HANDOFF.md §5 "실패하면 모델에 오류를 돌려 재제출시키거나
-// (최대 2회) error(code:"validation")를 보낸다" 조항과 충돌해 적용하지 않았다(문서가 스키마
-// 위반을 전부 "실패"로 다루고, 서버가 조용히 값을 고쳐 통과시키는 경우를 두지 않는다 — 위 문구
-// 자체가 그 근거다. docs/AI_PART_STATUS.md §7 참고). 대신 "값을 복구 못 한다"는 위 재현 테스트의
-// 한계 자체는 고쳤다 — rawAjvErrors 가 이제 additionalProperties 오류에 실제로 거부된 값을
-// 붙여 돌려준다. 이 테스트는 그 복구가 실제로 되는지 고정한다.
+// §7 A-1(2026-09-18 후속): additionalProperties 거부 시 rawErrors 에 거부된 필드의 경로·이름·값이
+// 붙는다 — rawAjvErrors 가 additionalProperties 오류에 실제로 거부된 값을 붙여 돌려주는지 고정.
 test('submit_plan: additionalProperties 거부 시 rawErrors 에 거부된 필드의 경로·이름·값이 붙는다 (§7 A-1 후속)', () => {
   const bad = {
     ...MINIMAL_VALID_PLAN,
@@ -406,4 +401,65 @@ test('submit_plan: additionalProperties 거부 시 rawErrors 에 거부된 필�
   assert.equal(preview.name, 'warnings_note')
   assert.equal(preview.path, 'data_needs[0].warnings_note')
   assert.equal(preview.value, JSON.stringify('모델이 지어낸 필드 값'))
+})
+
+// §7 A-1(2026-09-19, FE 합의로 방침 변경 — AI_HANDOFF.md §5 예외): allowStrip:true 일 때(=
+// submit_plan 도구가 실제로 호출하는 방식, web/ai/tools/definitions.js 의 submit_plan case)
+// ajv 오류가 전부 additionalProperties 면 그 필드를 지우고 조용히 통과시킨다.
+test('submit_plan: allowStrip:true 면 additionalProperties 만 있는 오류는 지우고 통과시킨다 (§7 A-1)', () => {
+  const withExtraField = {
+    ...MINIMAL_VALID_PLAN,
+    data_needs: [
+      { ...MINIMAL_VALID_PLAN.data_needs[0], warnings_note: '모델이 지어낸 필드' },
+    ],
+  }
+  const result = submitPlan({ plan: withExtraField }, { allowStrip: true })
+  assert.equal(result.ok, true)
+  assert.equal(result.plan.data_needs[0].warnings_note, undefined, '지워진 필드는 반환된 plan 에 없어야 한다')
+  assert.deepEqual(result.stripped, [{ path: 'data_needs[0].warnings_note', value: JSON.stringify('모델이 지어낸 필드') }])
+  // 원본 input.plan 객체는 건드리지 않는다 — 복제본에서만 지운다.
+  assert.equal(withExtraField.data_needs[0].warnings_note, '모델이 지어낸 필드')
+})
+
+test('submit_plan: allowStrip:true 여도 additionalProperties 외 다른 오류가 섞이면 지금처럼 거부한다 (§7 A-1)', () => {
+  const bad = {
+    ...MINIMAL_VALID_PLAN,
+    in_scope: 'not-a-boolean', // type 오류 — additionalProperties 가 아니다
+    data_needs: [
+      { ...MINIMAL_VALID_PLAN.data_needs[0], warnings_note: '지어낸 필드' }, // additionalProperties 오류
+    ],
+  }
+  const result = submitPlan({ plan: bad }, { allowStrip: true })
+  assert.equal(result.ok, false)
+  assert.equal(result.source, 'structure')
+  assert.equal(result.stripped, undefined)
+})
+
+test('submit_plan: allowStrip:true 여도 지운 뒤 의미 검증(semantic)에서 걸리면 거부한다 (§7 A-1)', () => {
+  const bad = {
+    ...MINIMAL_VALID_PLAN,
+    data_needs: [
+      {
+        ...MINIMAL_VALID_PLAN.data_needs[0],
+        fit: 'partial', // data_request 없이 partial → 의미 검증 위반
+        warnings_note: '지어낸 필드', // additionalProperties 오류(구조 검증에서 먼저 걸림)
+      },
+    ],
+  }
+  const result = submitPlan({ plan: bad }, { allowStrip: true })
+  assert.equal(result.ok, false)
+  assert.equal(result.source, 'semantic')
+  assert.ok(result.errors.some((e) => e.includes('data_request')))
+})
+
+test('submit_plan: allowStrip:false(기본값)면 additionalProperties 만 있어도 지우지 않고 거부한다 — execute 의 plan 재검증 경로와 같다 (§7 A-1)', () => {
+  const withExtraField = {
+    ...MINIMAL_VALID_PLAN,
+    data_needs: [
+      { ...MINIMAL_VALID_PLAN.data_needs[0], warnings_note: '모델이 지어낸 필드' },
+    ],
+  }
+  const result = submitPlan({ plan: withExtraField }) // opts 생략 = allowStrip:false
+  assert.equal(result.ok, false)
+  assert.equal(result.source, 'structure')
 })

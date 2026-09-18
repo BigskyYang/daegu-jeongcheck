@@ -186,6 +186,7 @@ data: {"v":1,"run_id":"r_20260915_143012_ab12","seq":3,"t":1840,"type":"status",
 AI는 plan 단계 마지막에 **`submit_plan` 도구**로 이 객체를 제출한다. 이 도구만 `strict: false` 다(§7 예외). 서버는 **`web/ai/schema/plan.schema.json` 전체로 JSON Schema 검증(ajv)** 을 하고, 그 위에 스키마로 표현하기 어려운 의미 조건(`fit≠suitable` 이면 `data_request` 필수, `in_scope:false` 면 `out_of_scope` 비어 있지 않음, `status:"new"` 면 `spec` 필수 등)을 손으로 검사한다. 실패하면 모델에 오류를 돌려 재제출시키거나(최대 2회) `error(code:"validation")`를 보낸다.
 
 - 최상위 필드만 확인하는 검사로는 부족하다. `sources[]`·`substitute`·`axes[].spec`(§7 `AxisSpec`: `op` 허용값, `a/b.fields` 존재)·`out_of_scope[]`·`execution_steps[]`·`new_assets[]` 의 항목 형태까지 검증해야 한다. 여기서 놓친 오류는 execute 에서야 드러나며, 그때는 이미 사용자가 승인한 뒤다.
+- **예외(2026-09-19, FE 합의): `submit_plan` 입력(모델이 제출한 plan)에 한해, ajv 오류가 "전부" `additionalProperties`(정의 안 된 필드) 일 때만 서버가 그 필드들을 지우고 조용히 통과시킨다.** 다른 종류의 오류가 하나라도 섞이면 지금처럼 거부하고 재제출시킨다. 이 처리는 §10.4 "재제출 최대 2회" 횟수에 넣지 않는다(모델 쪽에서는 한 번에 통과한 것과 같다) — 형 변환·기본값 채우기는 하지 않고 지우기만 한다(ajv 의 전역 `removeAdditional` 옵션은 쓰지 않는다, 정의 안 된 필드에 한해 서버가 직접 경로를 찾아 지운다). 지운 내용(경로·값)은 **서버 콘솔 로그와 녹화 파일 최상위 `stripped_fields: [{path, value}]` 에만** 남는다 — SSE 이벤트·화면에는 절대 나가지 않는다(녹화의 `events` 는 여전히 SSE 로 보낸 것과 byte 단위로 같다, §11). **이 예외는 `submit_plan`(모델 출력)에만 적용된다** — execute 가 FE 로부터 받은 `plan` 을 재검증할 때(§4.1) 정의 안 된 필드가 있으면 지금처럼 그냥 거부한다(자동 정리 없음). 구현: `web/ai/tools/submit_plan.js`.
 
 ```ts
 type Plan = {
@@ -364,7 +365,7 @@ type SaveInfo = {
 
 ## 7. 도구 목록 (서버 실행, 전부 읽기 전용)
 
-모든 도구는 `strict: true`, `additionalProperties: false`. **예외: `submit_plan` 만 `strict: false`** — live 1차 실행(2026-09-16)에서 Plan 전체를 strict 로 걸면 API 가 `The compiled grammar is too large` 400 을 냈다(중첩 배열·객체·enum 이 제약 디코딩 문법 한계를 넘음). 대신 서버가 스키마 전체를 검증한다(§5). 다른 도구를 strict 에서 빼려면 같은 근거(재현 기록)가 있어야 한다. 결과는 **짧은 JSON 문자열**로 돌려준다(행 전체를 모델에 넣지 말 것 — 요약·집계만).
+모든 도구는 `strict: true`, `additionalProperties: false`. **예외: `submit_plan` 만 `strict: false`** — live 1차 실행(2026-09-16)에서 Plan 전체를 strict 로 걸면 API 가 `The compiled grammar is too large` 400 을 냈다(중첩 배열·객체·enum 이 제약 디코딩 문법 한계를 넘음). 대신 서버가 스키마 전체를 검증한다(§5, 정의 안 된 필드만 있는 경우의 자동 정리 예외 포함). 다른 도구를 strict 에서 빼려면 같은 근거(재현 기록)가 있어야 한다. 결과는 **짧은 JSON 문자열**로 돌려준다(행 전체를 모델에 넣지 말 것 — 요약·집계만).
 
 | 이름 | 단계 | 입력 | 출력 요약 | status.label |
 |---|---|---|---|---|
@@ -640,7 +641,7 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 - **plan 단계의 계산은 "사용자가 선택하는 데 필요한 숫자"까지만 한다.** `compute_axis` 미리보기를 plan 에서 부를지는 여기서 갈린다.
   - 부른다: 대체 축을 쓸지 **사용자가 결정해야 할 때**. 값이 몇 격자에 있는지 모르면 결정할 수 없다 → `새 축 계산` status 로 보여준다(`plan.footfall.json` 의 `s3`).
   - 부르지 않는다: 실행 중 부수적으로 만들 축(보조 축 등)처럼 **사용자 선택과 무관할 때**. `plan.axes[]` 에 예고만 하고 계산은 execute 로 미룬다(`plan.representative.json`). plan 은 짧게 끝나는 편이 시연에 좋다.
-- 전체 시간 상한 초과 시 `error(code:"upstream", retryable:true)`. **plan = 240초**(live 실측 47~165초). execute 는 4단계 실측 후 정한다.
+- 전체 시간 상한 초과 시 `error(code:"upstream", retryable:true)`. **plan = 360초**(live 실측 47~165초 + 도구 호출 7개로 늘어난 재제출 시나리오에서 240초로는 부족함을 확인해 상향 — `routes/plan.js` `PLAN_TIME_LIMIT_MS`). execute 는 4단계 실측 후 정한다.
   - 상한은 **경과 시간 기준으로 진행 중인 턴까지 중단**한다(턴 시작 전에만 확인하면 이미 시작된 긴 턴을 못 막는다 — 실측 127초 턴). 중단돼도 그때까지 보낸 `status` 는 화면에 남는다.
   - 시연은 replay 로 하므로 live 의 대기 시간은 시연에 영향이 없다. 다만 녹화용 실행이 상한에 걸리면 다시 돌려야 한다.
 
@@ -662,6 +663,7 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 
 - 이벤트는 **SSE로 보낸 것과 byte 단위로 같은 객체**를 저장한다.
 - 녹화에는 API 키·원문 system prompt를 넣지 않는다.
+- `submit_plan` 이 정의 안 된 필드를 자동으로 지우고 통과시킨 경우(§5 예외), 지운 필드는 최상위 `stripped_fields: [{path, value}]` 에 남는다(없으면 이 키 자체가 없음) — `events` 와는 별개이고 FE 는 이 키를 보지 않는다(§3.1 "replay 는 `.events` 만 읽는다").
 - 좋은 실행을 골라 `web/public/ai-recordings/`로 복사하면 FE가 `replay` 모드로 재생한다. 긴 대기는 FE 재생 속도 배율로 줄인다.
 
 ---
@@ -700,5 +702,5 @@ FE 담당은 1~2와 병행해 mock 이벤트로 화면을 완성해 둔다. **�
 
 - 후속 질문(다중 턴) 지원 여부 — 1차 미지원
 - FE 차트 라이브러리 선택 — artifact 스키마는 라이브러리 중립
-- 실행 시간 상한 — plan 240초 확정(§10.4). **execute 는 4단계 실측 후 정함**
+- 실행 시간 상한 — plan 360초 확정(§10.4). **execute 는 4단계 실측 후 정함**
 - 비용 한도 — 미정. 참고 실측: system+tools 프리픽스 12,707 토큰이 매 턴 캐시 재사용(테스트 1 input 65,896 중 63,535 캐시 읽기)

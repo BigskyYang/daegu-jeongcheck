@@ -1005,6 +1005,52 @@ submit_report 로 마무리하세요..."` 문구를 다시 봤다 — **충돌�
 npm run test:ai **100개** 통과(기존 99 + 신규 1: 픽스처 회귀 테스트). 라이브 호출 없음
 (저장된 녹화·기존 fixture 만 사용).
 
+### ㉔ [A] submit_plan 정의 안 된 필드 자동 제거 (FE 합의, 2026-09-19, 라이브 호출 없음)
+
+FE 가 조건부로 동의한 대로 구현했다 — 이전(㉓ 이전 세션)에는 "AI_HANDOFF.md §5 실패=재제출
+조항과 충돌"을 이유로 적용하지 않았던 것을 이번에 **조건을 엄격히 제한해** 뒤집었다.
+
+- `web/ai/tools/submit_plan.js`: `submitPlan(input, { allowStrip })` — `allowStrip:true` 이고
+  ajv 오류가 **전부** `additionalProperties` 일 때만, plan 의 복제본(`structuredClone`)에서 그
+  경로만 지우고 재검증(구조 재검증 + 의미 검증 `checkSemantics`)한다. 재검증도 통과해야
+  `{ok:true, plan, stripped}` 를 돌려준다 — 지운 뒤 의미 검증에서 걸리면(예: `fit` 값과
+  `warnings_note` 가 같이 있는 경우) 스트립을 성공으로 보고하지 않고 지금처럼 거부한다. ajv 의
+  전역 `removeAdditional` 은 안 쓴다 — additionalProperties 오류가 지목한 경로만 손으로 지운다.
+  형 변환·기본값 채우기 없음. `allowStrip` 기본값은 `false` — **execute 가 FE 의 plan 을
+  재검증할 때(`routes/execute.js` 의 `submitPlan({ plan })` 호출)는 옵션을 안 넘기므로 지금처럼
+  그대로 거부한다.**
+- `web/ai/tools/definitions.js` 의 `submit_plan` case: `submitPlan(input, { allowStrip: true })`
+  로 호출. 스트립으로 통과한 경우(`ok && stripped.length > 0`)는 **`ctx.submitPlanAttempts` 를
+  증가시키지 않는다** — 진짜 재제출(검증 실패 후 다시 제출)만 시도 횟수에 들어간다. 지운 내용은
+  `ctx.strippedFields` 에 쌓고 **서버 콘솔에만** 로그한다 — `executeTool` 이 반환하는
+  `content`/`detail`(SSE 로 나가는 값)에는 지운 필드 이름·값을 절대 안 넣는다. `terminate` 의
+  `payload.plan` 은 `input.plan` 이 아니라 스트립된 `cleanedPlan` 을 쓴다 — 안 그러면 지운
+  필드가 `plan` 이벤트·이후 execute 재검증에 되살아난다.
+- `web/ai/routes/_shared.js` 의 `saveRecording()`: `strippedFields` 인자를 받아 **최상위**
+  `stripped_fields: [{path, value}]` 로 저장한다(기존 `diagnostics.extra_field_sightings`—거부된
+  필드용—와는 다른 키). `web/ai/routes/plan.js` 가 `ctx.strippedFields` 를 넘긴다.
+- `web/ai/routes/plan.js` 에 `execute.js` 와 같은 테스트 전용 `{ createClient }` 4번째 인자를
+  추가했다(기존엔 execute 만 있었다) — 운영 경로(`vitePlugin.js`)는 이 인자를 안 넘기므로 동작은
+  그대로다. §7 [B] 종료 이벤트 테스트에도 이 주입점이 필요해서 같이 처리했다.
+- 도구 설명(`submit_plan.description`) 갱신: "정의에 없는 필드만 있으면 서버가 조용히 지우고
+  통과시키지만, 다른 오류가 하나라도 섞이면 거부"로 정정하고, "설명을 더 쓰고 싶으면 필드를
+  지어내지 말고 `reason`/`warnings[].text`/`substitute.caveat` 에 쓴다"를 명시했다.
+- `docs/AI_HANDOFF.md`: §5 에 이 예외 문단 추가(조건·재제출 미포함·로그 위치·execute 미적용을
+  전부 명시), §7 예외 설명에 짧게 상호참조 추가, §11 에 `stripped_fields` 키 설명 추가, §10.4·
+  §14 의 "plan 240초"를 실제 값 **360초**로 정정(코드는 이미 360초였다 — 문서만 안 고쳐져 있었다).
+
+**테스트**(`web/ai/tests/submit_plan_strip.test.js`, 신규): `submit_plan.js` 단위로
+allowStrip true/false 각 분기(스트립 성공·다른 오류 혼입 시 거부·스트립 후 의미 검증 실패 시
+거부) 4개, `definitions.js` 의 `executeTool` 디스패치로 시도 횟수 미포함·`ctx.strippedFields`
+채움·SSE 로 나가는 content/detail 에 값이 안 새는지 2개, `routes/plan.js` 를 스크립트 스텁으로
+실제로 돌려 SSE `plan` 이벤트에 지워진 필드가 없고 지운 값이 이벤트 전체 어디에도 없는지 1개,
+`saveRecording()` 이 실제로 파일에 최상위 `stripped_fields` 를 쓰는지(그리고 `.events` 는 그대로
+SSE 재생용으로 남는지) 1개 — 총 8개 추가. 기존 `submit_plan_and_report.test.js` 의 §7 A-1 재현
+테스트 묶음은 "적용 안 함" 이었던 옛 결정을 설명하던 주석만 최신화했다(동작 자체는 안 바뀜 —
+`allowStrip` 기본값이 `false` 라 기존 테스트가 그대로 통과한다).
+
+`npm run test:ai` **108개** 통과(기존 100 + 신규 8). 라이브 호출 없음.
+
 ## 8. FE에 아직 답을 못 받은 것
 
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를

@@ -48,9 +48,12 @@ export function wireAbortOnDisconnect(res) {
 
 // record:true 면 이벤트 전체를 §11 형식으로 저장한다. extraFieldSightings 는 §7 A-1 진단
 // (submit_plan 이 거부한 additionalProperties 위반의 경로·이름·값) — SSE `events` 와는 별도의
-// 최상위 `diagnostics` 키로 넣는다. FE 는 replay 시 `.events` 만 읽으므로(AI_HANDOFF.md §3.1)
-// 이 필드가 있어도 FE 가 보는 이벤트 형태는 그대로다. 순수 서버측 진단 기록.
-export function saveRecording({ phase, query, request, events, extraFieldSightings = [] }) {
+// 최상위 `diagnostics` 키로 넣는다. strippedFields 는 §5 예외(정의 안 된 필드만 있어 서버가
+// 조용히 지우고 통과시킨 경우)의 기록으로, AI_HANDOFF.md §5·§11 이 정한 대로 별도의 최상위
+// `stripped_fields` 키로 넣는다(diagnostics 와 다른 키 — 저건 "거부된" 필드, 이건 "지우고
+// 통과시킨" 필드라 의미가 다르다). FE 는 replay 시 `.events` 만 읽으므로(AI_HANDOFF.md §3.1)
+// 이 필드들이 있어도 FE 가 보는 이벤트 형태는 그대로다. 순수 서버측 진단 기록.
+export function saveRecording({ phase, query, request, events, extraFieldSightings = [], strippedFields = [] }) {
   try {
     mkdirSync(RECORDINGS_DIR, { recursive: true })
     const ts = new Date().toISOString().replace(/[:.]/g, '-')
@@ -64,6 +67,7 @@ export function saveRecording({ phase, query, request, events, extraFieldSightin
       request,
       events,
       ...(extraFieldSightings.length ? { diagnostics: { extra_field_sightings: extraFieldSightings } } : {}),
+      ...(strippedFields.length ? { stripped_fields: strippedFields } : {}),
     }
     writeFileSync(path, JSON.stringify(payload, null, 1))
   } catch (err) {
