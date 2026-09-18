@@ -536,6 +536,104 @@ data_request`. 금지 문구만으로는 이름을 바꿔가며(`warnings_note` 
   `(emp_2024−emp_2020)/emp_2020`) — §5.2 조건(2~4개, 변화축·분해축, descriptive, 기간 근거
   있음)과 일치. 기존 4축(`axis1~4`)도 함께 예고됨(`status:"existing"`).
 
+### ⑬ ROLE·OUTPUT_RULES 의 "언제 말하는가" 정본 정리 (2026-09-19)
+
+§7⑩에서 남겨뒀던 모순(재제출 시나리오에서 `ROLE`의 "마지막 턴"과 새 규칙 "첫 턴"이 어긋남)을
+정리했다. `ROLE`의 문구를 "**제출 도구를 처음 부르는 턴에서만** 한다... 재제출 턴에는 말하지
+않는다"로 고치고, `OUTPUT_RULES`에 있던 "재제출할 때는 설명을 다시 쓰지 않는다" 단락은 삭제했다
+(같은 규칙이 두 섹션에 있던 것 — 이제 `ROLE`에만 있다). `OUTPUT_RULES`에는 내용 규칙(2~4문장·
+계산값 금지)만 남기고 "제출 도구를 처음 부르는 턴에" 라는 범위 표시는 `ROLE`을 가리키는 참조로
+바꿨다.
+
+### ⑭ 보조 축 "최근 3년 폐업 압력"의 분모 불일치 — 근본 원인은 데이터 갭 (2026-09-19)
+
+2026-09-18 녹화에서 `permit_closed_3y / store_cnt`로 정의된 이 축은, 확정 Axis 2
+(`(permit_open_3y−permit_closed_3y) / store_cnt_food`)가 상쇄한 폐업 성분의 분해라고 소개됐는데
+분모가 다르다(업종 범위: 음식점만 vs 전체 점포). **조사 결과 이건 모델의 부주의가 아니라 진짜
+데이터 갭이다** — `store_cnt_food`는 `metrics.json`(웹 데이터 3개 파일 중 하나)에 **아예 없는
+필드**다(확인: `python3 -c "json.load(open('metrics.json'))['records'][0].keys()"` → `store_cnt`·
+`store_cnt_raw`만 있고 `store_cnt_food`는 없음). `axis2_value`의 기존 캐치 항목이 이미 이걸
+문서화하고 있었다(`data_catalog.json`, "store_cnt_food 자체는 typology/metrics/allocation.json
+어디에도 없는 필드다"). Axis 2 자체는 마스터 테이블 단계에서 미리 계산돼 `typology.json`에
+결과값(`axis2_value`)만 실려 있고, 입력 필드는 도구가 못 본다 — 그래서 새 축을 만들 때
+`compute_axis`로 `store_cnt_food`를 참조하는 것 자체가 애초에 불가능하다.
+
+**조치**:
+- `data_catalog.json`의 `permit_open_3y`·`permit_closed_3y` `caution`에 "이 필드로 새 비율 축을
+  만들 때 `store_cnt`를 분모로 쓰면 Axis 2(분모 `store_cnt_food`, 음식 업종만)와 업종 범위가
+  달라진다"는 주의와 `axis2_value` 항목 참조를 추가.
+- `systemPrompt.js` §5.2 조건 1(겹치지 않음/분해)에 "성분을 분해할 때는 원래 축의 분모를 그대로
+  쓴다. 원래 분모가 metrics.json 에 없어 그대로 못 쓰면 이 축은 만들지 않거나, 분모가 다르다는
+  것을 caveat 에 명시한다 — 조용히 다른 분모로 바꿔 쓰지 않는다"를 추가. **무조건 "분모를
+  똑같이 맞춰라"로 쓰지 않았다** — `store_cnt_food`는 애초에 접근 불가능해 그 규칙 자체가
+  이행 불가능하기 때문. 대신 "못 맞추면 만들지 말거나 밝혀라"로 현실적인 선택지를 줬다.
+
+**`store_cnt_food`가 0/null 인 격자 수(analysis_target 기준) — 확인 불가로 보고**: 이 필드는
+마스터 테이블(`data_processed/master.parquet`)에만 있는데, 이 값은 `.gitignore`
+(`/data_processed/*`, `ordinance_rules.json` 만 예외)로 이 체크아웃에 없고 원본 재생성에 필요한
+`pyarrow`도 미설치다(`ModuleNotFoundError: No module named 'pyarrow'`). 그럴듯한 값을 추정하지
+않고 "확인 필요"로 남긴다 — 마스터 테이블을 만든 세션·환경에서만 확인 가능하다.
+
+### ⑮ execute(4단계) 착수 준비 상태 — 아직 시작 전, 무엇이 비어 있는지 (2026-09-19, 보고만)
+
+**있는 것**: 도구 구현 자체(`build_chart.js`·`build_map.js`·`build_table.js`·`submit_report.js`)
+와 그 단위 테스트(`build_artifacts.test.js` 등), `executeTool()` 디스패처의 해당 `case`들, plan/
+execute 겸용 도구(`get_field_catalog`·`aggregate_grids`·`compute_axis`)도 이미 동작한다.
+
+**없는 것(전부 미착수)**:
+1. `web/ai/routes/execute.js` 자체가 없다.
+2. `vitePlugin.js`에 `/api/ai/execute` 라우트 등록이 없다(주석에만 "언급"돼 있음).
+3. `definitions.js`에 execute 단계 전용 도구 목록(`PLAN_TOOL_DEFINITIONS`에 대응하는
+   execute 버전 — `get_field_catalog`·`aggregate_grids`·`compute_axis`·`build_chart`·
+   `build_map`·`build_table`·`submit_report`)이 없다.
+4. **`artifact` SSE 이벤트를 실제로 내보내는 코드가 없다** — `executeTool()`은 `ctx.artifacts`에
+   push만 하고 아무도 emit 하지 않는다. `loop.js`도 `artifact` 타입을 모른다.
+5. §10.4 "execute 차단"(`fit==="unavailable"`인 data_need 가 `exclude` 되면 모델 호출 전에
+   `error(code:"validation", retryable:false)`) 로직이 없다.
+6. §4.1 "서버는 무상태 — execute 는 FE 가 보낸 plan 을 다시 스키마 검증"하는 로직이 없다.
+7. §6 "보고서 수치 대조"의 별도 step(`<submit_report id>_facts`) 방출 규칙이 없다 —
+   `submit_report.js`는 `warnings` 배열만 돌려주고, 자기 파일 상단 주석에 "이걸 어느 step 에
+   붙일지는 호출부(아직 구현 전)가 정할 문제"라고 이미 명시돼 있다.
+8. execute 전용 시간 상한 상수가 없다(§10.4 "4단계 실측 후 정함" — 예정된 공백).
+9. `decisions`(FE 가 보내는 `{data_need_id: "accept"|"use_substitute"|"exclude"}`)를 받아
+   실행에 반영하는 경로 자체가 없다(라우트가 없으니 당연히 없음).
+10. `web/ai/schema/artifact.schema.json` 이 없다 — plan 처럼 ajv 로 구조 검증하는 스키마 파일
+    자체가 아직 없다(§6 artifact.v1 타입은 문서에만 있음).
+
+**녹화 plan 을 입력으로 AI_FAKE_MODEL execute 흐름을 끝까지 돌릴 수 있는가 → 아니오.**
+`/api/ai/execute` 엔드포인트 자체가 없어 curl 을 보낼 대상이 없다. 최소 1·2·3·4 가 있어야
+"도구 호출 → artifact → submit_report" 까지는 흉내 낼 수 있고, 5·6·7 은 §10.4/§6 계약을
+정확히 지키려면 필요하다(없어도 "끝까지 돌아는 간다"는 의미로는 필수는 아니다).
+
+### ⑯ 계획서 "분석 축" 표의 정의 문자열 출처 (확인만, 2026-09-19)
+
+`plan.axes[].formula_display`(예: `"store_cnt / (pop_2024 + emp_2024)"`)는 **모델이 직접 쓰는
+텍스트 필드**다 — `plan.schema.json`·`definitions.js` 양쪽에서 `{ type: "string" }` 로 선언돼
+있을 뿐, FE 가 `spec`(`AxisSpec`)에서 포맷해서 만드는 것이 아니다(`AI_HANDOFF.md` §5 의 타입
+주석도 `formula_display: string; // "store_cnt / (pop_2024 + emp_2024)"` 로 예시를 들어 직접
+쓰는 자유 텍스트임을 보여준다). 기존 축은 metrics.json 필드명을 그대로 수식처럼 쓰고, 새 축도
+같은 스타일을 따른다.
+
+`data_catalog.json` 필드에는 **짧은 한글 라벨이 따로 없다** — 각 필드는 `file, meaning, unit,
+null_meaning, caution, source` 만 갖고 있고, `meaning`은 라벨이 아니라 완전한 설명 문장이다(예:
+`store_cnt` 의 `meaning` = "소상공인 상가(상권)정보 점포 수 — 가맹 제외 업종..."). 그래서
+`formula_display`에 원본 필드명이 그대로 나오는 것은 지금 있는 자료로는 자연스러운 결과다 —
+한글 라벨을 쓰려면 모델이 `meaning`에서 직접 줄여 써야 한다.
+
+### ⑰ 녹화 plan 의 "군위군 기준선 확인 필요" (확인만, 2026-09-19)
+
+`plan.data_needs[0]`(`dn_tier`, "압박 등급... 우선순위를 가른다")의 `warnings[]`에 실려 있고,
+근거는 `evidence: "데이터 한계 gunwi_status"` — `limitations.json`의 `gunwi_status` 항목과
+정확히 일치한다(`statement`: "군위군의 행정안전부 인구감소지역 지정 여부를 `data/` 안에서 확인할
+수 없다", `warning_level: "caution"`).
+
+**이 질문(대표 질문)의 결론에 영향을 주는가 → 지금 당장은 아니다.** `gunwi_status`의
+`plan_handling`이 정확히 이렇게 적어뒀다: "지정 대상으로 확인되면 군위군 소재 격자의 기준선이
+이미 15%라는 뜻이 되어 배분을 다시 계산해야 하지만, **현재 배분은 이를 반영하지 않았다**." 즉
+지금 화면에 나가는 `rate_c`/`tier`/`budget_c_krw` 는 군위군 여부와 무관하게 이미 확정된 값이고,
+이 caution 은 "그 확정값이 완전한 정책 근거를 갖췄는지"에 대한 미해결 질문이지 "숫자가 달라질 수
+있다"는 경고가 아니다 — 모델이 `caution`(아니라 `high`)으로 매긴 것도 이 판단과 일치한다.
+
 ---
 
 ## 8. FE에 아직 답을 못 받은 것
