@@ -57,3 +57,33 @@ export function createFakeMessagesClient({ turnDelayMs = Number(process.env.AI_F
     },
   }
 }
+
+// §③ message_delta 단위 테스트 전용 — 턴별 텍스트·최종 메시지를 미리 정해둔 스크립트대로
+// 그대로 재생한다(지연·abort 시뮬레이션 없음, 즉시 resolve). createFakeMessagesClient 와 달리
+// "이 턴에서 정확히 이 텍스트가 나온 뒤 이 도구를 부른다"를 결정적으로 고정해야 하는 테스트
+// (예: 마지막 턴에서만 message_delta 가 나가는지)에 쓴다. 이 파일도 실제 API 를 전혀 안 부른다.
+// turns: [{ textChunks?: string[], message: {stop_reason, usage, content} }, ...]
+export function createScriptedFakeClient(turns) {
+  let call = 0
+  return {
+    messages: {
+      stream(_params, options = {}) {
+        const signal = options.signal
+        if (signal?.aborted) {
+          return { on() {}, finalMessage: () => Promise.reject(makeAbortError()) }
+        }
+        const turn = turns[call]
+        call++
+        if (!turn) throw new Error(`createScriptedFakeClient: turns(${turns.length}개) 보다 stream() 이 더 호출됨 (call ${call})`)
+        return {
+          on(event, cb) {
+            if (event !== 'text') return
+            for (const chunk of turn.textChunks ?? []) cb(chunk)
+          },
+          finalMessage: () => Promise.resolve(turn.message),
+        }
+      },
+    },
+    callCount: () => call,
+  }
+}

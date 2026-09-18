@@ -116,7 +116,7 @@ function rawAjvErrors(errors, plan) {
     if (e.keyword === 'additionalProperties' && e.params?.additionalProperty) {
       const parent = getAtPath(plan, e.instancePath)
       const value = parent && typeof parent === 'object' ? parent[e.params.additionalProperty] : undefined
-      base.removedFieldPreview = { path: `${humanizePath(e.instancePath)}.${e.params.additionalProperty}`, name: e.params.additionalProperty, value: JSON.stringify(value).slice(0, 300) }
+      base.rejectedFieldPreview = { path: `${humanizePath(e.instancePath)}.${e.params.additionalProperty}`, name: e.params.additionalProperty, value: JSON.stringify(value).slice(0, 300) }
     }
     return base
   })

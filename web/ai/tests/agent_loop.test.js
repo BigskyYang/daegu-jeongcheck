@@ -12,6 +12,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runAgent } from '../agent/loop.js'
+import { createScriptedFakeClient } from '../agent/fakeClient.js'
 
 function makeMessage({ stopReason, outputTokens = 10, content = [] }) {
   return {
@@ -129,4 +130,60 @@ test('§7 A-2: stop_reason==="max_tokens" 인 턴은 도구를 실행하지 않�
   assert.equal(toolCalls, 0)
   assert.equal(client.callCount(), 1)
   assert.equal(outcome.stopReason, 'max_tokens')
+})
+
+// §③ message_delta 는 마지막 턴(submit_plan/submit_report 를 부르는 턴)에서만 나간다(§4.3).
+// createScriptedFakeClient(agent/fakeClient.js, §7[C] 진단용 스텁의 확장)로 "중간 조사 턴에서
+// 텍스트 → 도구 호출" 다음 "제출 턴에서 텍스트 → submit_plan" 순서를 그대로 재생해, 앞선 턴의
+// 텍스트는 emit 되지 않고 마지막 턴의 텍스트만 하나로 이어 붙어 emit 되는지 고정한다. 실제
+// Anthropic API 는 부르지 않는다.
+test('§③ message_delta: 마지막 턴(submit_plan 을 부르는 턴)의 텍스트만 emit 되고, 앞선 도구 턴의 텍스트는 안 나간다', async () => {
+  const events = []
+  const client = createScriptedFakeClient([
+    {
+      // 중간 조사 턴 — 이 텍스트는 화면에 나가면 안 된다(§4.3 "그 밖의 도구 호출 턴에서 모인
+      // 텍스트는 버린다").
+      textChunks: ['먼저 ', '자료를 확인하겠습니다.'],
+      message: makeMessage({
+        stopReason: 'tool_use',
+        content: [{ type: 'tool_use', id: 't1', name: 'get_data_inventory', input: { scope: 'generated', search: null } }],
+      }),
+    },
+    {
+      // 제출 턴 — 이 텍스트만 message_delta 로 나가야 한다.
+      textChunks: ['요청을 이렇게 ', '이해했습니다. ', '계획을 준비했습니다.'],
+      message: makeMessage({
+        stopReason: 'tool_use',
+        content: [{ type: 'tool_use', id: 't2', name: 'submit_plan', input: { plan: {} } }],
+      }),
+    },
+  ])
+
+  const outcome = await runAgent({
+    apiKey: 'test',
+    system: [],
+    tools: [],
+    messages: [{ role: 'user', content: 'q' }],
+    executeTool: async (name) => ({
+      content: '{}',
+      detail: 'ok',
+      state: 'done',
+      // submit_plan 이 성공하면 루프를 끝낸다 — 실제 definitions.js 의 계약과 같다(terminate).
+      ...(name === 'submit_plan' ? { terminate: true, payload: { ok: true, plan: {} } } : {}),
+    }),
+    emit: (e) => events.push(e),
+    signal: new AbortController().signal,
+    createClient: () => client,
+    finalToolNames: ['submit_plan'],
+  })
+
+  assert.equal(outcome.stopReason, 'terminated')
+  assert.equal(client.callCount(), 2)
+
+  const deltas = events.filter((e) => e.type === 'message_delta')
+  assert.equal(deltas.length, 1, `message_delta 는 정확히 1개여야 한다 (받은 것: ${JSON.stringify(deltas)})`)
+  assert.equal(deltas[0].text, '요청을 이렇게 이해했습니다. 계획을 준비했습니다.')
+
+  // 중간 턴의 텍스트가 어떤 이벤트에도 섞여 나오지 않았는지 전체를 훑어 확인한다.
+  assert.ok(!JSON.stringify(events).includes('자료를 확인하겠습니다'), '중간 조사 턴의 텍스트가 emit 됐다')
 })

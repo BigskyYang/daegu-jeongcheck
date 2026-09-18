@@ -561,10 +561,10 @@ export function executeTool(name, input, ctx, turnMeta) {
           // 자동 통과시키는 건 AI_HANDOFF.md §5 검증 조항과 충돌 — docs/AI_PART_STATUS.md
           // §7 참고, 적용 안 함). 다만 "무슨 값이었는지"는 이번엔 복구해 남긴다(지난 세션의
           // warnings_note 사고 때는 필드 이름만 로그에 남고 값은 못 봤다).
-          if (e.removedFieldPreview) {
-            console.error(`  → 거부된 필드 미리보기: path=${e.removedFieldPreview.path} name=${e.removedFieldPreview.name} value(앞 300자)=${e.removedFieldPreview.value}`)
+          if (e.rejectedFieldPreview) {
+            console.error(`  → 거부된 필드 미리보기: path=${e.rejectedFieldPreview.path} name=${e.rejectedFieldPreview.name} value(앞 300자)=${e.rejectedFieldPreview.value}`)
             ctx.extraFieldSightings = ctx.extraFieldSightings ?? []
-            ctx.extraFieldSightings.push({ attempt, outcome: 'rejected', ...e.removedFieldPreview })
+            ctx.extraFieldSightings.push({ attempt, outcome: 'rejected', ...e.rejectedFieldPreview })
           }
         }
         // source: "missing"(plan 자체가 없음/falsy) 또는 "structure"(ajv 구조 검증 실패, 예:
