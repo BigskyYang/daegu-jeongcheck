@@ -643,14 +643,20 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
     }
     case 'compute_axis': {
       const out = computeAxis(input)
-      ctx.axisValues?.set(input.id, { values: out.artifact.values })
+      // format(percent|number)은 계약에 규칙이 없어 op 로 추정한다(ratio·growth_rate → percent,
+      // difference → number) — 실측 후 규칙이 다르면 여기만 고치면 된다. axis artifact 뿐 아니라
+      // ctx.axisValues 에도 같이 저장해야 한다 — build_map.js 가 type:"axis" 레이어를 만들 때
+      // 이 축을 다시 찾아 layer.format 을 채우는데(§7 [C]), 예전엔 values 만 저장해 format 이
+      // 항상 undefined 였다(2026-09-19 발견, live execute 2차 녹화에는 axis 타입 map 이 없어서
+      // 드러나지 않았던 잠재 버그 — docs/AI_PART_STATUS.md §7 [C] 참고).
+      const format = input.op === 'difference' ? 'number' : 'percent'
+      ctx.axisValues?.set(input.id, { values: out.artifact.values, format })
       // plan 단계 미리보기(§10.4 "plan 에서는 compute_axis 미리보기만 허용, artifact 는 안 만듦")
       // 는 ctx.emit 이 없다 — execute 실행 중일 때만 kind:"axis" artifact 를 조립해 낸다(§6
       // "compute_axis로 만든 축은 반드시 kind:axis artifact로 한 번 보내 정의·분포·결측을
       // 확인할 수 있게 한다"). formula_display·null_rule·save 는 AxisSpec 에 없는 필드라 — 같은
       // id 로 이미 승인된 plan.axes[]/plan.new_assets[] 에서 찾아 채운다(ctx.plan, execute 라우트가
-      // 채워 넣는다). format(percent|number)은 계약에 규칙이 없어 op 로 추정한다(ratio·growth_rate
-      // → percent, difference → number) — 실측 후 규칙이 다르면 여기만 고치면 된다.
+      // 채워 넣는다).
       if (ctx.emit) {
         const axisPlan = ctx.plan?.axes?.find((a) => a.id === input.id)
         const newAsset = ctx.plan?.new_assets?.find((a) => a.id === input.id)
@@ -665,7 +671,7 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
           spec: input,
           formula_display: axisPlan?.formula_display ?? input.name,
           null_rule: axisPlan?.null_rule ?? '입력 결측 또는 분모 0 이면 null',
-          format: input.op === 'difference' ? 'number' : 'percent',
+          format,
           // §6 axis artifact 의 stats 는 {n, n_null, null_reasons, quantiles} 뿐이다 —
           // compute_axis 의 result 에 있는 axis_id 는 artifact 쪽 스키마엔 없다(artifact 자체의
           // 최상위 id 가 이미 축 id 다), 그대로 스프레드하면 안 된다.

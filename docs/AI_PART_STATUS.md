@@ -1092,6 +1092,47 @@ stopReason)` 로 모든 갈래를 덮고 있었고, `isClientDisconnected()` 인
 
 `npm run test:ai` **125개** 통과(기존 108 + 신규 17). 라이브 호출 없음.
 
+### ㉖ [C] execute 입력 검증·artifact 연결 — 녹화 감사 후 2건 수정 (2026-09-19, 라이브 호출 없음)
+
+지시받은 5개 조건을 지난 execute 녹화(`web/ai/recordings/execute-2026-09-18T12-16-24-314Z.json`)
+에서 먼저 직접 조회해 확인했다:
+
+| 조건 | 녹화에서 확인 | 판정 |
+|---|---|---|
+| axis artifact 의 `save.asset_id` = `plan.new_assets[].id`(고정값, tool_use id 아님) | `aux_biz_growth`/`aux_emp_growth` 둘 다 `save.asset_id === spec.id === new_assets[].id`. tool_use id(`toolu_01...` 형태)와는 전혀 다른 값 | ✅ 이미 지켜짐 |
+| map(type:"axis") 의 `layer.axis_id` = 대응 axis artifact 의 `spec.id` | 녹화의 유일한 map artifact 는 `type:"builtin"`(rate 레이어) — **이 조건 자체가 실측되지 않음** | 실측 없음 — 코드로 확인(아래) |
+| map 의 `layer.format` = axis 의 `format` | 위와 같은 이유로 실측 없음 | 실측 없음 — 코드로 확인 |
+| percent 값은 ×100 안 된 분수 그대로 | `aux_biz_growth` p50=-0.0447, `aux_emp_growth` p50=-0.0234 — 원값 비율 그대로(퍼센트 문자열 아님) | ✅ 이미 지켜짐 |
+| `plan.in_scope===false` 면 실행 거부 | 녹화의 `plan.in_scope` 는 `true` — 이 조건 자체가 실측되지 않음, 그리고 **코드에 아예 없었다** | ❌ 미구현 확인 |
+
+실측되지 않은 두 항목은 코드를 직접 읽어 확인했다 — **하나는 버그를 찾았다**:
+
+- `layer.axis_id` = axis `spec.id` 일치는 **구조적으로 보장된다**(버그 아님) — `build_map.js` 가
+  `ctx.axisValues.get(layer.axis_id)` 로 찾는데, 그 Map 은 `compute_axis` 가
+  `ctx.axisValues.set(input.id, ...)` 로 채운 것이다(`input.id` 가 곧 axis artifact 의
+  `spec.id`) — 다른 축을 가리키면 애초에 `axisEntry` 가 없어 `build_map` 이 throw 한다. 일치하지
+  않는 경우 자체가 존재할 수 없다.
+- **`layer.format` 은 실제로 버그였다.** `definitions.js` 의 `compute_axis` case 가
+  `ctx.axisValues.set(input.id, { values: out.artifact.values })` 로 **`format` 을 안 채웠다** —
+  `build_map.js` 는 `axisEntry.format` 을 읽는데 항상 `undefined` 였다. axis artifact 자체의
+  `format` 필드는 별도로(같은 케이스 안, `if (ctx.emit)` 블록에서) 맞게 계산되고 있었어서
+  겉으론 안 드러났다 — `type:"axis"` 인 map 을 실제로 만들 때만 터지는 잠재 버그였다. **수정**:
+  `format` 계산을 `ctx.emit` 분기 밖으로 꺼내 `ctx.axisValues.set()` 에도 같이 저장하게 했다
+  (`web/ai/tools/definitions.js`).
+- `plan.in_scope===false` 검증은 **정말 없었다** — `routes/execute.js` 에 `submitPlan({plan})`
+  재검증 직후(모델 호출 전) 추가했다. `in_scope` 는 스키마상 boolean 이면 뭐든 유효해서
+  `submitPlan()` 은 이 값 자체로는 안 걸린다(§9 "전부 범위 밖이면 false"는 의미 규칙이지 스키마
+  제약이 아니다).
+
+**테스트**(`web/ai/tests/execute_axis_map_link.test.js`, 신규 5개): compute_axis(ratio/
+difference) → build_map(axis) 연쇄로 `layer.format`·`layer.axis_id` 가 axis artifact 와
+일치하는지, percent 축 값이 `[0,1]` 범위(×100 안 됨)인지, `in_scope:false` plan 이 모델 호출
+전에(스트림 자체가 안 불림) `error(validation)` 로 거부되는지, `in_scope:true` 면 이 검사로는
+안 막히는지.
+
+`npm run test:ai` **130개** 통과(기존 125 + 신규 5). 라이브 호출 없음(저장된 녹화 조회 + 순수
+함수/스크립트 스텁 테스트만 사용).
+
 ## 8. FE에 아직 답을 못 받은 것
 
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를

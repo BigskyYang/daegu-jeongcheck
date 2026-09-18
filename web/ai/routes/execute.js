@@ -93,6 +93,19 @@ export async function handleExecute(req, res, env, { createClient } = {}) {
     return
   }
 
+  // §7 [C](2026-09-19): in_scope:false 인 plan 은 애초에 만들 산출물이 없다(§9 "전부 범위
+  // 밖이면 false") — submitPlan() 의 구조·의미 검증은 in_scope 값 자체는 통과시키므로(그 값이
+  // 뭐든 스키마상 유효하다) 여기서 따로 막는다. §10.4 blockingNeed 검사와 같은 자리(모델을
+  // 부르기 전)에서 하는 게 맞지만, in_scope 는 decisions 와 무관하게 plan 하나로 바로 판정되니
+  // decisions 검증보다 먼저 본다.
+  if (plan.in_scope === false) {
+    emit({ type: 'run_started', phase: 'execute', query: plan.query ?? '' })
+    emit({ type: 'error', code: 'validation', message: '범위 밖(in_scope:false)으로 판정된 계획은 실행할 수 없습니다.', retryable: false })
+    if (record) saveRecording({ phase: 'execute', query: plan.query ?? '', request: { plan, decisions }, events: recorded })
+    end()
+    return
+  }
+
   const { ok: decisionsOk, errors: decisionErrors, resolved: resolvedDecisions } = resolveDecisions(plan, decisions)
   if (!decisionsOk) {
     emit({ type: 'run_started', phase: 'execute', query: plan.query })
