@@ -1504,6 +1504,43 @@ group_by:['adm_dong']})` 를 돌리면 56격자·41개 행정동 그룹이 나�
 실제로 모델 출력이 이 규칙을 지키는지는 다음 라이브 execute 에서 확인이 필요하다(이번 세션
 범위 밖).
 
+### ㉞ [H] 확인만 — FE 어댑터 구조(plan/execute 모드 분리 가능 여부) (2026-09-20, 코드 수정 없음)
+
+지시대로 `web/src/ai/{client.js,useAiRuns.js}`, `web/src/state.js` 를 읽기만 했다 — FE 코드는
+전혀 고치지 않았다.
+
+**구조**: `client.js` 의 `AI_MODE = import.meta.env.VITE_AI_MODE ?? 'mock'` 이 모듈 최상위에서
+**한 번** 고정되는 전역 상수다. `startPlan()`·`startExecute()` 둘 다 이 같은 `AI_MODE` 값
+하나로 `mock`/`replay`/`live` 를 분기하고(`if (AI_MODE === 'live') {...} if (AI_MODE ===
+'replay') {...}` else mock), 두 함수 어디에도 "이 호출만 다른 모드로" 오버라이드할 파라미터가
+없다.
+
+**① 단계별로 모드를 다르게 줄 수 있는가(plan=replay, execute=live)**: **안 된다.** `AI_MODE`
+가 두 함수를 동시에 지배하는 하나의 전역값이라, 지금 구조로는 plan 과 execute 가 항상 같은
+모드로 간다.
+
+**② 검토 기록에서 과거 계획을 불러와 "선택 바꿔 다시 실행"으로 execute 만 live 로 보낼 수
+있는가**: **부분적으로 이미 된다 — 다만 "혼합 모드"라기보다는 "과거 plan 재사용"에 가깝다.**
+실제 흐름을 추적했다: `state.js` 의 `OPEN_HISTORY` 가 `localStorage` 스냅샷(`snap.plan`)을
+**스트림 재생 없이 그대로 복원**한다(`plan: {status:'done', ...snap.plan}` — `useAiRuns.js` 는
+`run.plan.status==='streaming'` 일 때만 `startPlan` 을 부르므로 여기선 아무 요청도 안 나간다)
+→ `REVISE_PLAN` 으로 결정 화면으로 돌아가 선택을 바꾼다 → `APPROVE_PLAN`(또는
+`RETRY_EXECUTE`) 이 `execute: newExecute()`(`status:'streaming'`)를 설정 → `useAiRuns.js` 의
+`useEffect` 가 이를 감지해 `startExecute({ plan: run.plan.data, decisions, scenario }, ...)` 를
+실제로 호출한다. 이 `run.plan.data` 가 바로 복원된 과거 plan 이다 — 즉 **"과거 plan으로
+execute 를 다시 돌린다"는 메커니즘 자체는 이미 있다.** 다만 그 `startExecute` 호출이 실제로
+`/api/ai/execute` 로 가는지는 여전히 **그 시점 앱 전체의 `AI_MODE`** 에 달려 있다 — plan 이
+"replay 였다가 execute 만 live 로 바뀌는" 것이 아니라, plan 은 애초에 재생조차 안 하고(로컬
+스냅샷 그대로 복원) execute 만 지금 앱의 `AI_MODE` 를 따라 나간다. 앱이 `VITE_AI_MODE=live`
+로 떠 있으면 이 흐름으로 과거 plan 을 진짜 execute 에 태울 수 있다.
+
+**③ 가장 작은 변경으로 가능하게 하려면(참고용 — 코드는 안 고쳤다)**: `startPlan`/`startExecute`
+둘째 인자(`{onEvent, signal, speed}`)에 `mode` 를 추가해 `(mode ?? AI_MODE) === 'live'` 식으로
+호출부가 전역값을 오버라이드할 수 있게 하는 정도가 가장 작은 변경으로 보인다. 그 다음
+`useAiRuns.js` 가 이 `mode` 를 `run` 에 실린 값(예: `RETRY_EXECUTE` 액션에 `live:true` 플래그를
+실어 dispatch)에서 읽어 `startExecute` 에 넘기면 "이 실행만 live로" 를 만들 수 있을 것으로
+보인다 — 다만 이건 설계 추정이고 실제 구현·검증은 하지 않았다(지시 범위 밖).
+
 ## 8. FE에 아직 답을 못 받은 것
 
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를
