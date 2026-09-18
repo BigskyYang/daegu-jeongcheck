@@ -81,6 +81,21 @@ test('§2 §6 수치 대조: facts 에 없는 숫자가 markdown 에 있으면 "
   assert.ok(runCompleted, '수치 대조 경고가 있어도 도구 자체는 성공이므로 run_completed 로 정상 종료돼야 한다')
 })
 
+// §1(2026-09-19) 실측 버그 재발 방지: submit_report.js 의 warnings 는 메시지 문자열 0~1개짜리
+// 배열이라(몇 개든 한 문장에 다 묶는다), 그 배열 길이를 "숫자 개수"로 쓰면 진짜 개수가 몇 개든
+// 전부 "1개"로 나온다 — live execute 2차 시도(2026-09-18)에서 실제로 21개인데 "1개"로 찍히는
+// 걸 발견했다. 위 테스트는 우연히 진짜 1개짜리라 이 버그를 못 잡았다 — 2개 이상인 경우로
+// 정확한 개수가 나오는지 고정한다.
+test('§2 §6 수치 대조: 안 맞는 숫자가 여러 개면 실제 개수가 detail 에 정확히 나온다(1개로 뭉개지지 않음)', async () => {
+  const events = await runSubmitReport({
+    markdown: '분석 대상은 833격자이며 999와 777은 근거 없는 숫자다.',
+    facts: [{ id: 'f1', label: '분석 대상', value: 833, source_call_id: 'c1' }],
+  })
+  const factsStep = events.find((e) => e.type === 'status' && String(e.step?.id ?? '').endsWith('_facts'))
+  assert.ok(factsStep)
+  assert.match(factsStep.step.detail, /근거 수치에 없는 숫자 2개/, `실제로는 2개(999, 777)인데 detail=${factsStep.step.detail}`)
+})
+
 test('§2 §6 수치 대조: facts 에 있는 숫자만 쓰면 조용하다("_facts" 이벤트 없음)', async () => {
   const events = await runSubmitReport({
     markdown: '분석 대상은 833격자다.',

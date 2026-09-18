@@ -801,6 +801,113 @@ execute 로 재현·검증해야 한다.**
 npm run test:ai **91개** 통과(이 버그를 못 잡은 한계 그대로 — 단위 테스트는 도구 함수의 로직만
 보고 Anthropic 쪽 strict 스키마 제약은 실제 API 호출로만 드러난다).
 
+### ㉒ build_chart/build_map/build_table strict:false 전환 + count_tokens 사전 점검 + live execute 2차(성공) (2026-09-19)
+
+**[1] 스키마 수정 — strict:false로 감(재현 기록 확보)**: `query`/`layer` 를 `oneOf`(AggregateQuery
+| 히스토그램, builtin 레이어 | axis 레이어)로 표현해 `strict:true` 유지를 시도했으나,
+`count_tokens` 사전 점검(아래 [3])이 **"Schema type 'oneOf' is not supported"** 로 즉시
+거부했다 — Anthropic strict 도구 스키마는 `oneOf` 자체를 지원하지 않는다는 확정 답을 과금 없는
+조회로 얻었다. `query`/`layer` 는 진짜 합집합이라 `oneOf` 없이 한 스키마로 표현 불가능하므로,
+`submit_plan`과 같은 근거로 이 셋을 `strict:false`로 전환했다. `AGGREGATE_QUERY_SCHEMA`·
+`LIST_GRIDS_QUERY_SCHEMA`를 공용 상수로 뽑아 `aggregate_grids`(`strict:true` 유지)와
+공유한다(복사 안 함).
+
+`strict:false`로 간 도구는 서버가 ajv 로 검증하는지 확인 → **없어서 추가했다**:
+`validate_tool_input.js`(신규)가 `TOOL_DEFINITIONS[name].input_schema`를 그대로 ajv 로 돌리는
+범용 함수를 제공하고, `executeTool` 디스패처가 `build_chart`/`build_map`/`build_table` 실행
+직전에 검증해 위반 시 던진다(`loop.js`가 잡아 `tool_result`를 `is_error:true`로 모델에
+돌려준다 — 다른 `build_*` 오류와 같은 경로). 양성(정상 통과)·음성(위반 시 던짐) 둘 다 테스트로
+고정.
+
+**[2] 정적 재발 방지 테스트**: `tool_schemas.test.js`(신규)가 `PLAN_TOOL_DEFINITIONS`·
+`EXECUTE_TOOL_DEFINITIONS` 전체를 훑어 `strict:true` 도구는 모든 object 노드(`oneOf`/`anyOf`
+가지 포함)에 `additionalProperties:false`가 있는지 검사한다. **"실제 라우트가 보내는 목록과
+테스트가 검사하는 목록이 같은 출처인지"**도 확인 — ES 모듈 singleton 이라 참조 수준에서
+당연히 같지만, `routes/plan.js`·`routes/execute.js`가 이 이름들을 실제로 import 해서
+`client.messages.stream()`에 넘기는지 소스 텍스트로도 대조했다.
+
+**[3] `count_tokens` 사전 점검 스크립트**: `web/scripts/check-tool-schemas.mjs`(신규) —
+`system+tools`를 `/v1/messages/count_tokens`에 보내 도구 스키마 오류를 과금 없이 미리 잡는다.
+이번에 정확히 그 용도로 두 번 썼다: (a) `oneOf` 시도가 실제로 거부되는지 확인, (b)
+`strict:false` 전환 후 통과하는지 확인(`plan input_tokens=15224`, `execute
+input_tokens=15278`, 둘 다 ✅). **다음부터 도구 스키마를 바꿀 때마다 live 실행 전에 이 스크립트를
+먼저 돌릴 것.**
+
+**[4] live execute 2차 시도 — 성공, submit_report 까지 완주**: **2026-09-18 21:14:38 ~
+21:16:24 KST(총 106초, 서버 측 시계로는 98.5초)**. 녹화:
+`web/ai/recordings/execute-2026-09-18T12-16-24-314Z.json`. 멈춤 조건(submit_report 까지 못 감
+/ 600초 초과 / deliverables 누락) **전부 해당 없음** — 정상 완주.
+
+턴 4개, 전부 `stop_reason=tool_use`, `사고글자수=0`(1차 live 실행과 마찬가지로 이번에도 extended
+thinking 을 전혀 안 씀):
+
+| 턴 | output_tokens | tool_use | 내용 |
+|---|---:|---:|---|
+| 1 | 621 | 3 | `get_field_catalog` + `aggregate_grids`×2(총량·구간별 집계) |
+| 2 | 1,216 | 3 | `compute_axis`×2(사업체·종사자 증가율, 2축으로 조정됨 — §⑳[1] 참고) + `aggregate_grids`×1(5%p 유형 분포) |
+| 3 | 1,295 | 4 | `build_table`×2 + `build_chart`×1 + `build_map`×1 |
+| 4 | 3,807 | 1 | `submit_report`(텍스트 0자 — `message_delta` 0건, 아래 참고) |
+
+(합계 6,939 = `run_completed.usage.output_tokens` 와 정확히 일치 — 대조 검증됨.)
+
+**도구 호출 순서와 artifact**(총 7개 = deliverable 6개, 보조 축만 2:1):
+1. `데이터 사전 확인`(get_field_catalog) → `격자 집계`×2
+2. `새 축 계산`(compute_axis×2) → artifact `axis` × 2: `aux_biz_growth`(사업체 증가율
+   2020→2024) · `aux_emp_growth`(종사자 증가율 2020→2024) — **`aux_close_3y`(폐업 압력)는
+   plan 에서 이미 뺐으므로 안 나왔다(§⑳[1] 그대로 반영됨, 확인됨)**
+3. `격자 집계`(5%p 유형 분포)
+4. `표 생성`(build_table×2) → artifact `table`×2: "5%p 우선 검토 후보 격자 목록 (56격자)" ·
+   "3%p 구간 상위 검토 후보 목록 (압박 등급·개폐업 흐름 순, 상위 60격자)"
+5. `그래프 생성`(build_chart) → artifact `chart`: "유형별 추가 캐시백 구간(0/3/5%p) 격자 수 분포"
+6. `지도 레이어 준비`(build_map, builtin `rate`) → artifact `map`: "격자별 추가 캐시백
+   구간(0/3/5%p) 지도"
+7. `보고서 작성`(submit_report) → artifact `report`: "대구로페이 추가 캐시백 우선 검토 후보
+   (정책 C: 0/3/5%p)"
+
+**deliverables 6개 전부 생성 확인, 빠지거나 추가된 것 없음** — `d_tbl_5p`·`d_tbl_3p`·
+`d_chart_type`·`d_map_rate`·`d_axes_aux`(→ axis artifact 2개)·`d_report`.
+
+**`message_delta` — 0건.** 이번 실행에서 모델이 `submit_report`를 부르는 턴에 설명 텍스트를 전혀
+안 썼다(§1/§7⑩ 규칙은 "쓰면 처음 한 번만 내보낸다"이지 "반드시 써야 한다"는 강제가 아니다 —
+버그는 아니고 관찰 사실로 기록).
+
+**보고서 전문**은 이 세션의 채팅 응답에 그대로 남겼다(마크다운 약 2,500자, facts 18개, 녹화
+파일에도 그대로 있음) — 요지: 833격자
+중 5%p 56·3%p 651·0%p 126 구간별 근거(압박 등급 조합, 유형 분포, 행정동 분산)를 표로 정리하고,
+보조 축 2종(사업체·종사자 증가율, 둘 다 중위값 음수)을 "설명 전용, 배분 불변"으로 명시했으며,
+고정비 축 임계값 불안정성·결제 대리지표·상권 경계 부재·군위군 확인 필요·"더 있으면 좋을 자료"
+3건까지 §9 도메인 규칙을 빠짐없이 반영했다.
+
+**§6 수치 대조 — 진행 중 새 버그 발견·수정**: live 응답에는 `보고서 수치 대조: 근거 수치에
+없는 숫자 1개`로 찍혔다. 재계산해보니 **실제로는 21개**(`500`(500m 격자 표기)·연도(2019·
+2020·2024)·퍼센트 소수(4.5·11.7·6.7·2.3·12.4·9.8)·행정동 격자수(1·2·4·6·8)·`84`(전체
+미관측 수, facts 에 없음)·`10`·`15`(퍼센트) 등, 대부분 §6 문서가 이미 경고한 "정규식 휴리스틱
+오탐"). **원인은 `submit_report.js`의 반환값 설계 버그** — `warnings`는 숫자가 몇 개든 문장
+하나에 다 묶은 배열(`length`는 항상 0 또는 1)인데, `definitions.js`가 `warnings.length`를
+"안 맞는 숫자 개수"로 썼다(내가 이번 세션에 §1[1]③에서 짠 코드다). `submit_report.js`에
+`unmatchedCount`(정확한 개수)를 추가하고 `definitions.js`가 그걸 쓰게 고쳤다. 기존
+`execute_facts_check.test.js`의 "1개" 테스트는 **우연히 진짜 1개짜리라 이 버그를 못 잡았다** —
+2개 이상인 케이스를 추가해 정확한 개수가 나오는지 고정했다. 정규식 오탐 자체(연도·퍼센트가
+걸리는 것)는 §6 문서가 이미 알고 받아들인 한계라 손대지 않았다.
+
+**execute 초기 user 메시지 전문**(다듬을 때 참고): 총 8,037자, 구조는 다음과 같다 —
+```
+다음 승인된 계획을 실행하고 submit_report 로 마무리하세요.
+
+{"schema_version":"plan.v1", ... plan.live-0918-edited.json 전체를 JSON.stringify 한 것 ...}
+
+사용자 선택(이 실행에서 반드시 반영할 것):
+- dn_payment(격자별 결제 규모(추가 캐시백 소요·배분 가중)): use_substitute
+- dn_trade_area('상권' 단위로 구분해 보기): use_substitute
+```
+(`dn_trade_area`는 `decisions`에 명시 안 했지만 `default_decision`이 이미 `use_substitute`라
+자동으로 포함됨 — §10.4 "빠진 키는 default_decision 으로 보정" 그대로 동작.)
+
+npm run test:ai **99개** 통과(기존 98 + 신규 1: 수치 대조 개수 정확성). 라이브 API 는
+`count_tokens`(과금 없음) 2회 + `execute` 1회(성공) — plan 실호출은 없었다.
+
+## 8. FE에 아직 답을 못 받은 것
+
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를
   코드로 강제할지 — 현재는 systemPrompt 판단 영역에 두었고 검증은 넣지 않음
 

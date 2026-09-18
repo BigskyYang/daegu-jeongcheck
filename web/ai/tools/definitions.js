@@ -797,12 +797,15 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
       // 성공했고, 실패한 것은 그 위의 내용 검사이기 때문이다(문제없으면 이 줄 자체를 안 낸다).
       // extraStatus 는 loop.js 가 읽는 일반 메커니즘이다(§10.3 주석 참고) — submit_report 전용
       // 분기를 loop.js 에 심지 않기 위해서다.
-      if (out.warnings.length) {
+      if (out.unmatchedCount) {
+        // out.warnings.length 는 쓰지 않는다 — 메시지 문자열 개수(항상 0~1)라 실제 숫자
+        // 개수와 다르다(위 submit_report.js 주석, 2026-09-18 live execute 2차 시도 실측:
+        // 실제 21개인데 이 필드를 쓰면 "1개"로 찍혔다). unmatchedCount 가 진짜 개수다.
         result.extraStatus = {
           suffix: '_facts',
           label: '보고서 수치 대조',
           state: 'warn',
-          detail: `근거 수치에 없는 숫자 ${out.warnings.length}개`,
+          detail: `근거 수치에 없는 숫자 ${out.unmatchedCount}개`,
         }
       }
       return result

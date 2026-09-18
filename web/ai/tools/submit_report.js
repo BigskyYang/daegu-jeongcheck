@@ -49,5 +49,11 @@ export function submitReport(input) {
   return {
     ok: true,
     warnings: unmatched.length ? [`markdown 에 facts 로 확인되지 않는 숫자: ${unmatched.join(', ')}`] : [],
+    // §1(2026-09-19) 실측 버그: warnings 는 항상 메시지 문자열 0~1개짜리 배열이라(숫자가
+    // 몇 개든 한 문장에 다 묶는다), definitions.js 가 warnings.length 를 "몇 개 숫자가
+    // 안 맞았는지"로 쓰면 실제로 몇 개든 전부 "1개"로 나온다 — live execute 2차 시도에서
+    // 실제로 이 문제를 발견했다(진짜 미확인 숫자 21개인데 status 에는 "1개"로 찍힘). 정확한
+    // 개수가 필요한 호출부를 위해 따로 돌려준다.
+    unmatchedCount: unmatched.length,
   }
 }
