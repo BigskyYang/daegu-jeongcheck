@@ -15,7 +15,7 @@ import { readJsonBody, makeRunId, wireAbortOnDisconnect, saveRecording } from '.
 // (docs/AI_PART_STATUS.md §7 이번 항목 참고, 계약 모호점으로 보고됨). plan(360초)보다 넉넉히
 // 잡는다 — execute 는 deliverables 개수만큼(표·차트·지도·축·보고서) 도구를 더 부르고 artifact 를
 // 더 조립해야 해서 턴 수가 plan 보다 많을 가능성이 높다. 실측 후 이 값과 이 주석을 갱신할 것.
-const EXECUTE_TIME_LIMIT_MS = 600_000
+export const EXECUTE_TIME_LIMIT_MS = 600_000
 // plan 과 같은 근거(routes/plan.js 의 PLAN_MAX_TOKENS 주석 참고) — 실측 전 잠정치로 같은 값을 쓴다.
 const EXECUTE_MAX_TOKENS = 32_000
 const NUDGE_MESSAGE = '아직 보고서를 제출하지 않았습니다. submit_report 도구로 보고서를 제출해 주세요.'

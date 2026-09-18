@@ -11,7 +11,7 @@ import { readJsonBody, makeRunId, wireAbortOnDisconnect, saveRecording } from '.
 // systemPrompt 의 도구 중복 호출 억제 + max_tokens 축소로 줄어들 것으로 보이지만, 여유를 넉넉히
 // 남기기 위해 360초로 올린다. execute 는 routes/execute.js 에 별도 상한이 있다(4단계 실측 전 —
 // 그 파일 상단 주석 참고).
-const PLAN_TIME_LIMIT_MS = 360_000
+export const PLAN_TIME_LIMIT_MS = 360_000
 // §7 미결 ① 실측 확정(2026-09-18, definitions.js 의 logSubmitPlanStructureFailure 로 확인):
 // 16000 은 너무 낮다. 재제출 턴(모델이 이전 오류를 고치며 사고 토큰까지 쓰는 턴)에서 두 차례
 // 독립 실행 모두 turn.stop_reason==="max_tokens", turn.output_tokens===16000 로 잘렸고, 그 때

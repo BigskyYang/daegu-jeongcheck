@@ -1051,6 +1051,47 @@ SSE 재생용으로 남는지) 1개 — 총 8개 추가. 기존 `submit_plan_and
 
 `npm run test:ai` **108개** 통과(기존 100 + 신규 8). 라이브 호출 없음.
 
+### ㉕ [B] 종료 이벤트 보장 — 감사 결과: 이미 지켜지고 있었다, 테스트로 고정만 함 (2026-09-19, 라이브 호출 없음)
+
+`routes/plan.js`·`routes/execute.js`·`agent/loop.js`·`agent/sse.js` 를 모든 종료 경로 기준으로
+다시 읽었다 — **소스 코드 수정은 없었다.** 두 라우트 모두 이미 `try/catch` + `switch(outcome.
+stopReason)` 로 모든 갈래를 덮고 있었고, `isClientDisconnected()` 인 경우에만 이벤트 없이
+`end()` 하는 게 의도된 예외였다(§7[C] 세션에서 이미 이렇게 짜여 있었다). 이번 지시는 "지켜지고
+있는지 fake client 로 검증"이었으므로, 코드가 아니라 **테스트가 없었던 게 진짜 공백**이었다.
+
+- `routes/plan.js`·`routes/execute.js`: `PLAN_TIME_LIMIT_MS`·`EXECUTE_TIME_LIMIT_MS` 를
+  `export` 했다(테스트가 실제 상한 값을 가져다 쓰게 하기 위해서 — 값을 테스트에 하드코딩하면
+  나중에 상한을 바꿔도 테스트가 안 따라가 거짓으로 통과할 수 있다).
+- `routes/plan.js`: `execute.js` 와 같은 테스트 전용 `{ createClient }` 4번째 인자를 추가했다
+  (기존엔 execute 만 있었다 — ㉔ [A] 커밋에서 먼저 처리). 운영 경로(`vitePlugin.js`)는 이 인자를
+  안 넘기므로 동작은 그대로다.
+
+**새 테스트**(`web/ai/tests/routes_termination.test.js`, 17개) — plan·execute 양쪽에 대해:
+- 모델 호출 전 검증 거부(§10.4 차단·plan 재검증 실패 등)는 기존 `routes_execute.test.js` 가
+  이미 덮고 있어 재작성하지 않았다.
+- `end_turn_without_tool` → `error(validation)` (plan·execute 각 1)
+- `stop_reason=max_tokens` 절단 → `error(upstream)` (plan·execute 각 1, loop.js 의 디스패치 전
+  차단이 실제로 라우트까지 error 로 이어지는지)
+- `stop_reason=refusal` → `error(refusal)` (plan·execute 각 1)
+- 클라이언트가 먼저 끊으면(res.simulateClientDisconnect()) **run_completed·error 어느 것도 안
+  나가는지**(보낼 대상이 없다는 예외 자체를 확인, plan·execute 각 1) — 영원히 resolve 안 되는
+  스텁 클라이언트로 "모델 응답 대기 중 끊김"을 흉내냈다.
+- submit_plan 3회 연속 실패(재제출 한도 초과) → `error(validation)`, 정확히 3회만 호출됨(plan)
+- 도구가 동기 `throw` 를 던져도(loop.js 가 잡아 `is_error:true` tool_result 로 모델에 되돌림)
+  다음 턴에 정상 제출하면 **run_completed 로 끝나는지**(plan: `aggregate_grids` 의 잘못된
+  `group_by` 필드, execute: `build_map` 의 존재하지 않는 `axis_id` — 둘 다 실제 도구 코드의
+  기존 동기 throw 를 그대로 씀)
+- **시간 상한 초과** — `node:test` 의 `t.mock.timers`(`apis:['setTimeout']`)로 가짜 시계를 쓰고,
+  signal abort 만 respect 하는(영원히 resolve 안 되는) 스텁 클라이언트로 "모델 응답 대기 중"을
+  흉내낸 뒤 시계를 `PLAN_TIME_LIMIT_MS`/`EXECUTE_TIME_LIMIT_MS` 만큼 미는 방식 — 실제로 6분/10분
+  기다리지 않고도 진짜 `setTimeout` 콜백이 발화하는 것까지 검증한다.
+- 정상 종료 대조군(plan: `plan`→`run_completed` 순서, execute: `run_completed`)
+- **15초 ping** — `createSseEmitter` 를 직접(라우트를 거치지 않고) `t.mock.timers`(`apis:
+  ['setInterval']`)로 단위 테스트: 15초 전엔 없고, 15초마다 정확히 `: ping\n\n` 이 추가되며,
+  `end()` 이후엔 멈추는지.
+
+`npm run test:ai` **125개** 통과(기존 108 + 신규 17). 라이브 호출 없음.
+
 ## 8. FE에 아직 답을 못 받은 것
 
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를
