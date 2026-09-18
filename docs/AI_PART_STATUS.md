@@ -1412,6 +1412,62 @@ FE 확인: `format` 이 없으면 화면 범례가 소수(0.35 등)로 나온다
 (§7㉘[E] 에서 추가했던 `saved_assets.definition` 질문은 이번 §7㉚[E-2]에서 코드로 해결해
 질문 목록에서 뺐다 — 위 §8 취소선 참고.)
 
+### ㉜ [F] 보고서 수치 대조 — facts 후보 풀을 도구 결과 전체 + 기준 수치로 확장 (2026-09-20, 라이브 호출 없음)
+
+§1(2026-09-19)에서 남은 9건(121·2·84·1·11.7·6.7·12.4·9.8·10)을 하나씩 실제로 추적했다 — 지시
+받은 가설이 전부 맞았다(허용 목록을 늘리지 않고 대조 풀 자체를 넓히는 방향으로 해결).
+
+**실측**(순서대로): `aggregateGrids({group_by:['rate_c','tier']})` 를 실제로 돌리면
+`{rate_c:0, tier:0, n:121}` 이 그대로 나온다(등급0=121). `aggregateGrids({filter:{rate_c:[0.05]},
+group_by:['adm_dong']})` 를 돌리면 56격자·41개 행정동 그룹이 나오고 `n:2` 인 행정동이 11개다
+("각 2격자"의 "2"). `compute_axis` 의 `stats.quantiles`(recording 의 axis artifact 에 이미
+있음)에 `p25:-0.1166→11.66%`·`p75:0.0671→6.71%`(사업체), `p25:-0.1244→12.44%`·
+`p75:0.0984→9.84%`(종사자) — 전부 markdown 의 11.7/6.7/12.4/9.8 과 반올림 오차 0.05 이내로
+일치한다. `systemPrompt.js` 의 `DATA_FACTS`(§2 "확인 기준 수치")에 "Axis 2(개·폐업 흐름) 값
+없음 84격자"가 그대로 있다. `get_field_catalog` 로 `axis2_value`/`axis1_class`·`axis3_class`·
+`axis4_class` 를 조회하면 그 `caution` 문구에 "1~2"("store_cnt_food 가 1~2인 격자에서 지표가
+발산")와 "±10%"("임계값이 ±10% 이동 시 …")가 그대로 있다(지시는 이 값들을 get_data_limitations
+결과로 짚었는데, 실측해보니 실제 출처는 get_field_catalog 였다 — 원칙("모든 도구 결과, 조사용
+도구 포함")을 그대로 적용하면 어느 도구에서 왔는지와 무관하게 잡히므로 결과는 같다).
+
+**구현**:
+- `web/ai/tools/definitions.js`: `executeTool` 을 얇은 래퍼로 만들었다(기존 스위치 로직은
+  `executeToolInner` 로 이름만 바꿈) — 매 도구 호출마다 `{tool, call_id, content}` 를
+  `ctx.toolResultLog` 에 쌓는다(조사용 도구 포함, 도구가 던지면 그 호출은 실패라 안 쌓는다).
+  `submit_report` case 가 이 로그와 `systemPrompt.js` 의 `DATA_FACTS` 를 `submitReport()` 에
+  같이 넘긴다.
+- `web/ai/tools/submit_report.js`: `submitReport(input, ctx)` 로 시그니처 확장(`ctx` 생략 시
+  §1 이전과 동일하게 동작 — 하위 호환). `collectAuxFacts(toolResultLog, dataFactsText)` 가 각
+  도구 결과 content 문자열 + `DATA_FACTS` 텍스트에서 숫자를 뽑아(기존 `extractNumbers`/
+  `stripStructuralPhrases` 재사용) `{value, source}` 목록(`auxFacts`)을 만든다. 수치 대조는
+  이제 `facts`(모델이 낸 값) → `auxFacts`(도구 결과·기준 수치) 순으로 찾고, 그래도 없으면
+  unmatched 로 남긴다. **`auxFacts` 는 `submit_report` artifact 의 `facts`(화면 "근거 수치"
+  카드)에는 전혀 안 실린다** — 대조에만 쓰고 밖으로 안 나간다는 뜻에서 "대조용 facts"와
+  "표시용 facts"를 분리한 것이다.
+- 출처 표시: `submitReport()` 가 `matchedFromAux`(대조 성공했는데 `facts` 가 아니라 `auxFacts`
+  로 해소된 항목들, `{value, source}`) 를 반환값에 추가로 담는다. `definitions.js` 의
+  `submit_report` case 는 이걸 **서버 콘솔에만** `console.log` 로 남긴다(§7 A-1 의
+  `stripped_fields` 와 같은 원칙 — SSE·artifact 어디에도 안 나간다).
+
+**재대조 결과**: `report.live-0918-execute.json` 픽스처를, 실제로 `aggregate_grids`×3·
+`compute_axis`×2·`get_field_catalog`×1 을 진짜로 실행해서 얻은 `ctx.toolResultLog` +
+`DATA_FACTS` 를 넘겨 다시 `submitReport()` 에 태웠다 — **9건 → 0건.** 남는 게 없다(위 실측
+그대로 전부 해소됨). ⚠️ 이 재현은 recording(`execute-2026-09-18T12-16-24-314Z.json`)의 SSE
+이벤트에 원시 `tool_result`(모델에게 간 값)가 안 남아 있어서(오직 `status.detail` 요약과
+`artifact` 만 있다) 그 실행과 **정확히 같은 호출**이라고 주장할 수는 없다 — 다만 각 도구를
+실제로 실행해 얻은 진짜 결과이므로, "이 값들이 그 실행의 도구 결과로 나올 수 있었다"는 것 자체는
+실측이다(라이브로 다시 돌려 완전히 검증하는 건 이번 지시 범위 밖 — 라이브 금지).
+
+**음성 테스트**(허용 목록을 넓힌 게 아니라는 증거): 위 픽스처의 markdown 에 도구 결과·facts·
+기준 수치 어디에도 없는 숫자("458개 점포")를 하나 심으면 여전히 정확히 1건으로 잡힌다.
+
+**테스트**(`web/ai/tests/submit_report_facts_pool.test.js`, 신규 7개): `aggregate_grids`·
+`DATA_FACTS` 실측 확인 2개, 9→0 재대조 1개, 음성 테스트 1개, `executeTool` 래퍼가
+`ctx.toolResultLog` 를 채우는지/실패 시 안 채우는지 2개.
+
+`npm run test:ai` **162개** 통과(기존 155 + 신규 7). 라이브 호출 없음(저장된 recording·fixture
+조회 + 실제 도구 함수의 순수 재실행만 사용, Anthropic API 는 안 부름).
+
 ## 8. FE에 아직 답을 못 받은 것
 
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를

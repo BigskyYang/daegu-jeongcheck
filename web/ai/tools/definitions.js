@@ -42,6 +42,7 @@ import { submitPlan } from './submit_plan.js'
 import { submitReport } from './submit_report.js'
 import { validateArtifact } from './validate_artifact.js'
 import { validateToolInput } from './validate_tool_input.js'
+import { DATA_FACTS } from '../agent/systemPrompt.js'
 
 const NULLABLE_STRING = { type: ['string', 'null'] }
 const NULLABLE_STRING_ARRAY = { type: ['array', 'null'], items: { type: 'string' } }
@@ -612,7 +613,7 @@ function assertValidToolInput(name, input) {
   }
 }
 
-export function executeTool(name, input, ctx, turnMeta, toolUseId) {
+function executeToolInner(name, input, ctx, turnMeta, toolUseId) {
   switch (name) {
     case 'get_data_inventory': {
       const out = getDataInventory(input, { savedAssets: ctx.savedAssets })
@@ -828,9 +829,18 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
       }
     }
     case 'submit_report': {
-      const out = submitReport(input)
+      // §7[F](2026-09-20): 수치 대조 후보 풀을 이 실행의 모든 도구 결과(ctx.toolResultLog,
+      // 아래 executeTool 래퍼가 채움) + DATA_FACTS 의 "확인 기준 수치"로 넓힌다 — submit_report.js
+      // 상단 주석 참고. 화면에 보이는 artifact.facts(근거 수치 카드)는 여전히 input.facts 그대로다.
+      const out = submitReport(input, { toolResultLog: ctx.toolResultLog, dataFactsText: DATA_FACTS })
       if (!out.ok) {
         return { content: JSON.stringify(out), detail: `보고서 형식 오류 ${out.errors.length}건`, state: 'error' }
+      }
+      // §7[F]: auxFacts(도구 결과·기준 수치)로 해소된 숫자의 출처를 서버 콘솔에만 남긴다 —
+      // SSE·화면(근거 수치 카드)에는 절대 안 나간다(§7 A-1 stripped_fields 와 같은 원칙).
+      if (out.matchedFromAux?.length) {
+        console.log(`[jungcheck-ai] submit_report: 수치 대조 — facts 가 아니라 도구 결과/기준 수치로 해소된 숫자 ${out.matchedFromAux.length}개`)
+        for (const m of out.matchedFromAux) console.log(`  → ${m.value} (${m.source})`)
       }
       const artifact = { schema_version: 'artifact.v1', id: 'report', kind: 'report', title: input.title, markdown: input.markdown, facts: input.facts }
       emitArtifact(ctx, artifact)
@@ -862,4 +872,17 @@ export function executeTool(name, input, ctx, turnMeta, toolUseId) {
     default:
       throw new Error(`알 수 없는 도구: ${name}`)
   }
+}
+
+// §7[F](2026-09-20): 이 실행(run)에서 실제로 호출된 모든 도구의 결과(content — 모델에게 가는
+// tool_result 문자열, 조사용 도구 포함)를 ctx.toolResultLog 에 쌓는다 — submit_report 의
+// 수치 대조가 이 로그를 facts 후보 풀로 함께 쓴다(submit_report.js 참고). 도구가 예외를
+// 던지면(구조 오류 등) 여기까지 안 오고 그대로 전파된다(loop.js 가 catch) — 실패한 호출에는
+// 대조에 쓸 만한 값이 없으므로 기록하지 않는다. plan·execute 는 매 요청마다 새 ctx 를 만드므로
+// 다른 run 의 로그가 섞이지 않는다.
+export function executeTool(name, input, ctx, turnMeta, toolUseId) {
+  const outcome = executeToolInner(name, input, ctx, turnMeta, toolUseId)
+  ctx.toolResultLog = ctx.toolResultLog ?? []
+  ctx.toolResultLog.push({ tool: name, call_id: toolUseId, content: outcome.content })
+  return outcome
 }

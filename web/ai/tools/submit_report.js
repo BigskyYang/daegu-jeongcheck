@@ -72,18 +72,52 @@ function looksLikeDataYear(numStr) {
   return Number.isInteger(v) && v >= DATA_YEAR_MIN && v <= DATA_YEAR_MAX
 }
 
-// markdown 의 숫자가 퍼센트 서식(예: "4.5%")이고 facts 어딘가에 그 절대값과 같은 비율(예:
-// -0.0447 → |−0.0447|*100 = 4.47 ≈ 4.5)이 있으면 같은 값으로 본다 — 반올림 오차 0.05 까지 허용.
-function matchesAsPercentOfSomeFact(numStr, factValues) {
+// markdown 의 숫자가 퍼센트 서식(예: "4.5%")이고 후보 값 목록 어딘가에 그 절대값과 같은 비율
+// (예: -0.0447 → |−0.0447|*100 = 4.47 ≈ 4.5)이 있으면 같은 값으로 본다 — 반올림 오차 0.05 까지
+// 허용. facts 값뿐 아니라 §2(F) 의 보조 숫자 풀(도구 결과·기준 수치)에도 같은 함수를 쓴다.
+function matchesAsPercentOfSome(numStr, values) {
   const asPercent = Number(numStr)
   if (!Number.isFinite(asPercent)) return false
-  return factValues.some((fv) => {
+  return values.some((fv) => {
     const num = Number(fv)
     return Number.isFinite(num) && Math.abs(Math.abs(num) * 100 - asPercent) < 0.05
   })
 }
 
-export function submitReport(input) {
+// §2(F)(2026-09-20): "보고서 숫자는 도구 결과에서만"이 원칙인데, 그 "도구 결과"를 모델이 제출한
+// facts(화면에 보이는 근거 수치 카드)로만 좁혀 놨던 게 §1(2026-09-19)에서 못 잡은 9건의 진짜
+// 원인이었다 — 121(aggregate_grids 그룹 집계)·각 지명(동)의 "각 2격자"(build_table 행 카운트)·
+// p25/p75(compute_axis quantiles)는 전부 도구가 실제로 반환한 값인데 facts 에는 안 옮겨 적혔을
+// 뿐이고, 84는 systemPrompt.js DATA_FACTS 의 "확인 기준 수치", 10%·1~2개는 get_field_catalog
+// caution 문구 안의 숫자였다(실측 확인: aggregate_grids({group_by:['rate_c','tier']}) 결과에
+// {rate_c:0,tier:0,n:121}이 실제로 있다, data_catalog.json axis2_value caution 에 "1~2"가
+// 있다, axis1_class/axis3_class/axis4_class caution 에 "±10%"가 있다 — docs/AI_PART_STATUS.md
+// §7[F] 참고). 그래서 허용 목록(STRUCTURAL_PHRASE_PATTERNS 류)을 늘리는 대신, **대조 후보
+// 풀 자체를 이 실행에서 실제로 호출된 모든 도구 결과 + DATA_FACTS 텍스트로 넓힌다** — "도구
+// 결과가 아닌 숫자는 여전히 걸린다"는 원칙은 그대로 지킨다.
+//
+// 화면에 보이는 submit_report artifact.facts(근거 수치 카드)는 이 넓힌 풀과 무관하다 — 모델이
+// 제출한 facts 그대로 나간다. 여기서 만드는 auxFacts 는 오직 수치 대조(이 함수 안)에만 쓰이고
+// 밖으로 안 나간다(SSE·artifact 어디에도 안 실림) — "대조용 facts"와 "표시용 facts"를 분리한
+// 구현이다.
+function collectAuxFacts(toolResultLog, dataFactsText) {
+  const auxFacts = [] // [{ value: string, source: string }] — source 는 서버 로그·디버그용
+  for (const { tool, call_id, content } of toolResultLog ?? []) {
+    const nums = extractNumbers(stripStructuralPhrases(String(content ?? '')))
+    for (const n of nums) auxFacts.push({ value: n, source: `tool:${tool}#${call_id}` })
+  }
+  if (dataFactsText) {
+    const nums = extractNumbers(stripStructuralPhrases(dataFactsText))
+    for (const n of nums) auxFacts.push({ value: n, source: '기준 수치' })
+  }
+  return auxFacts
+}
+
+// ctx.toolResultLog: [{tool, call_id, content}] — 이 실행에서 실제로 호출된 모든 도구의 결과
+// (definitions.js 의 executeTool 래퍼가 채운다, 조사용 도구 포함). ctx.dataFactsText:
+// systemPrompt.js 의 DATA_FACTS(§2(F) "확인 기준 수치"). 둘 다 없으면(예: 기존 테스트, plan
+// 단계 없음) §1(2026-09-19) 이전과 동일하게 동작한다 — 하위 호환.
+export function submitReport(input, ctx = {}) {
   const { title, markdown, facts } = input ?? {}
   const errors = []
   if (!isString(title)) errors.push('title 이 없음')
@@ -95,13 +129,27 @@ export function submitReport(input) {
 
   const factValues = facts.map((f) => f.value).filter((v) => v !== null)
   const factNumbers = new Set(factValues.map((v) => String(v)))
+
+  const auxFacts = collectAuxFacts(ctx.toolResultLog, ctx.dataFactsText)
+
+  // §2(F): candidate 하나가 어디서(무엇으로) 매치됐는지 남긴다 — facts(화면 카드)에서 왔는지,
+  // 도구 결과·기준 수치(auxFacts, 화면에 안 보임)에서 왔는지 구분해 서버 로그로만 남긴다
+  // (definitions.js 가 diagnostics 를 console.log 로만 찍는다, SSE·artifact 에는 안 실음).
+  function matchSource(n) {
+    if (factNumbers.has(n) || factNumbers.has(String(Number(n)))) return 'facts'
+    if (looksLikeDataYear(n)) return 'year'
+    if (matchesAsPercentOfSome(n, factValues)) return 'facts(%)'
+    const auxHit = auxFacts.find((f) => f.value === n || f.value === String(Number(n)))
+    if (auxHit) return `aux:${auxHit.source}`
+    const auxPercentHit = auxFacts.find((f) => matchesAsPercentOfSome(n, [f.value]))
+    if (auxPercentHit) return `aux(%):${auxPercentHit.source}`
+    return null // 매치 안 됨 = unmatched
+  }
+
   const candidates = [...new Set(extractNumbers(stripStructuralPhrases(markdown)))]
-  const unmatched = candidates.filter((n) => {
-    if (factNumbers.has(n) || factNumbers.has(String(Number(n)))) return false
-    if (looksLikeDataYear(n)) return false
-    if (matchesAsPercentOfSomeFact(n, factValues)) return false
-    return true
-  })
+  const matchLog = candidates.map((n) => ({ value: n, source: matchSource(n) }))
+  const unmatched = matchLog.filter((m) => m.source === null).map((m) => m.value)
+  const matchedFromAux = matchLog.filter((m) => m.source?.startsWith('aux'))
 
   return {
     ok: true,
@@ -112,5 +160,8 @@ export function submitReport(input) {
     // 실제로 이 문제를 발견했다(진짜 미확인 숫자 21개인데 status 에는 "1개"로 찍힘). 정확한
     // 개수가 필요한 호출부를 위해 따로 돌려준다.
     unmatchedCount: unmatched.length,
+    // §2(F): 서버 로그·디버그용(SSE 로는 안 나감) — 몇 개가 auxFacts(도구 결과·기준 수치)로
+    // 해소됐고 그 출처가 뭔지.
+    matchedFromAux,
   }
 }
