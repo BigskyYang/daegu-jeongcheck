@@ -5,7 +5,7 @@
 산출: `data_processed/typology.parquet` · `data_processed/typology_report.json`
 관련: `docs/MASTER_TABLE.md` · `docs/AXIS2_SOURCE.md` · `docs/NOISE_DIAGNOSTIC.md` · `docs/PANEL_VALIDITY.md` · `docs/CRS_REVALIDATION.md`
 
-> **범위**: 1단계 분류(8유형) + 2단계 정렬(Axis 2)까지. **스코어·가중합·캐시백 배분·프론트엔드 export 없음.**
+> **범위**: 1단계 분류(8유형) + 2단계 정렬(Axis 2)까지. 캐시백 배분은 `docs/ALLOCATION.md`, 웹 데이터 출력은 `docs/WEB_DATA.md` 에서 다룬다. 연속 점수·가중합은 만들지 않았다.
 > `master.parquet` 은 읽기 전용으로만 접근했고 수정하지 않았다. 결측을 0으로 대체하지 않았다.
 
 ---
@@ -581,7 +581,7 @@ scipy 미설치 — 정렬 후 전수 탐색으로 직접 계산했다.*
 2. **정렬 시 권고**: 유형 내 순위표에서 이들을 **별도 그룹**으로 분리해 "동태 미관측 n건"으로
    표기한다. 순위 매김에 섞지 않는다.
 3. **보조 정렬이 필요하면**: `store_cnt_food` 나 `store_cnt` 같은 규모 변수로 이 그룹 내부만
-   정렬하되, Axis 2 순위와 같은 축에 놓지 않는다. **이번 세션에서는 보조 정렬을 만들지 않았다.**
+   정렬하되, Axis 2 순위와 같은 축에 놓지 않는다. **현재 산출물에는 보조 정렬이 없다.**
 4. 개폐업 0건은 대부분 소규모 격자의 실제 정적 상태이므로, 향후 창을 5년으로 넓히면
    상당수가 관측 가능해진다. 다만 그러면 `AXIS2_SOURCE.md` 부록 A.1 의 좌표 결측 편향
    (5년 창은 결측률 상승)이 다시 개입한다 — **트레이드오프가 있어 이번엔 3년을 유지했다.**
@@ -692,7 +692,7 @@ THRESHOLDS = {
 
 ---
 
-## 11. 한계 (다음 단계에서 반드시 감안)
+## 11. 한계 (결과를 쓸 때 반드시 감안)
 
 | # | 한계 | 근거 |
 |---|---|---|
@@ -720,4 +720,4 @@ PYTHONIOENCODING=utf-8 python scripts/build_typology.py
   `data/소상공인시장진흥공단_상가(상권)정보_20260630.zip` · `bnd_dong_00_2025_2Q.shp`
 - 산출: `data_processed/typology.parquet` · `data_processed/typology_report.json`
 - 원본 `data/` 읽기 전용. 수정·이동·이름변경 없음. `master.parquet` 수정 없음.
-- **스코어·가중합·캐시백 배분·프론트엔드 export 없음.**
+- 캐시백 배분(`scripts/build_allocation.py`)과 웹 데이터 출력(`scripts/export_web_data.py`)은 이 스크립트 범위 밖이다. 연속 점수·가중합은 만들지 않았다.

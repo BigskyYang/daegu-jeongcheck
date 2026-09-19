@@ -15,7 +15,7 @@ npm run dev
 |---|---|
 | `mock` (기본) | `src/ai/fixtures/*.json` 재생. 실제 데이터로 계산한 가짜 AI 이벤트 |
 | `replay` | `public/ai-recordings/`의 녹화본 재생 |
-| `live` | AI 담당의 `/api/ai/plan`, `/api/ai/execute` 호출 (`docs/AI_HANDOFF.md`) |
+| `live` | `ai/` 서버(Vite dev 플러그인)의 `/api/ai/plan`, `/api/ai/execute` 호출. `.env.local`에 `ANTHROPIC_API_KEY` 필요 (`docs/AI_HANDOFF.md`) |
 
 mock fixture 다시 만들기 (데이터가 바뀌었을 때):
 
@@ -47,11 +47,16 @@ src/
     RawDataTree         data/ 원본 트리
     MapView · Legend · DetailPanel   지도 결과물에서 재사용
     workspace/          ChatPane(대화·진행·계획 카드) · ArtifactPanel(계획서·보고서·그래프·지도·표·내보내기)
+ai/                     AI 서버 (npm run dev 에서만 동작)
+  vitePlugin.js         /api/ai/plan · /api/ai/execute 라우트 등록
+  agent/                Claude 호출 루프 · 시스템 프롬프트 · SSE
+  tools/                모델이 쓰는 도구 (집계 · 축 계산 · 그래프 · 지도 · 표 · 계획/보고서 제출)
+  schema/ knowledge/    계획·결과물 JSON 스키마 · 데이터 사전 · 한계 목록
+  tests/                node --test (npm run test:ai)
 scripts/
-  build-ai-fixtures.mjs mock 이벤트 생성기
+  build-ai-fixtures.mjs mock 이벤트 생성기 (축 수식은 ai/tools/axis_formula.js 로 생성)
+  check-tool-schemas.mjs live 실행 전 도구 스키마 사전 점검 (count_tokens, API 키 필요)
 ```
-
-원장 등록·가상 결제·변경 시도 화면과 FastAPI 클라이언트(`api.js`)는 새 흐름에서 쓰지 않아 삭제했고, 블록체인 원장(`ledger/`)과 FastAPI 백엔드(`backend/`)도 최종 제출 전에 저장소에서 삭제했다.
 
 ## 표현 제약
 
