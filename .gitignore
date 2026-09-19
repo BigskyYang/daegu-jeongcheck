@@ -240,3 +240,6 @@ node_modules/
 # 로컬 분석 점검 산출물과 외부 디자인 참고 자료 (미커밋)
 /analysis/
 /docs/design-reference/
+
+# Claude 데스크톱 앱 로컬 설정 (launch.json 등)
+/.claude/
