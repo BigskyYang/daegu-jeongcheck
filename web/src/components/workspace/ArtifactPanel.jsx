@@ -1,4 +1,5 @@
 import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import PlanDocument from './PlanDocument.jsx'
 import ChartView from './ChartView.jsx'
 import MapArtifactView from './MapArtifactView.jsx'
@@ -14,7 +15,8 @@ function ReportView({ artifact }) {
       <h2>{artifact.title}</h2>
       {/* AI 가 쓴 마크다운. react-markdown 은 HTML 을 실행하지 않는다. */}
       <div className="markdown-body">
-        <ReactMarkdown>{artifact.markdown}</ReactMarkdown>
+        {/* remark-gfm: 보고서 핵심 표(| 구간 | 격자 수 |…)를 표로 렌더한다. */}
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>{artifact.markdown}</ReactMarkdown>
       </div>
       {artifact.facts?.length > 0 && (
         <section className="facts">
