@@ -609,7 +609,7 @@
       "name": "경쟁 압력",
       "status": "existing",
       "role": "priority_tier",
-      "formula_display": "경쟁 압력 = 점포 수 ÷ (2024년 거주인구 + 2024년 종사자 수)",
+      "formula_display": "경쟁 압력 = 점포 수(유흥·도박·마사지 등 제외) ÷ (2024년 거주인구 + 2024년 종사자 수)",
       "null_rule": "인구·종사자 합이 없으면 값 없음"
      },
      {
@@ -625,7 +625,7 @@
       "name": "개·폐업 흐름",
       "status": "existing",
       "role": "within_type_sort",
-      "formula_display": "개·폐업 흐름 = (최근 3년 음식점 개업 수 − 최근 3년 음식점 폐업 수) ÷ 최근 3년 음식점포 수",
+      "formula_display": "개·폐업 흐름 = (최근 3년 음식점 개업 수 − 최근 3년 음식점 폐업 수) ÷ 음식 점포 수",
       "null_rule": "최근 3년 개폐업 0건 또는 음식 점포 0이면 값 없음"
      },
      {
