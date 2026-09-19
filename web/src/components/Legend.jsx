@@ -19,6 +19,7 @@ export default function Legend({ layer, counts }) {
           )
         })}
       </ul>
+      {layer.footnote && <p className="hint legend-footnote">{layer.footnote}</p>}
     </section>
   )
 }

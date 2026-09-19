@@ -25,8 +25,11 @@ function buildAxisLayer(artifact) {
   return {
     id: `artifact:${artifact.id}`,
     label: artifact.title,
-    description: artifact.notes?.[0] ?? null,
+    // 서버 notes 가 비어 오면(live) 구간 기준을 기본 문구로 알린다.
+    description: artifact.notes?.[0] ?? '구간 경계 = 값의 분위수',
     threshold: null,
+    // 맨 위 구간은 상한이 없다. 분모가 작은 비율·증가율 축은 여기에 극단값이 몰린다.
+    footnote: '맨 위 구간은 상한이 없어 극단값도 여기에 포함됩니다.',
     colorOf: (t) => {
       const index = classOf(values[t.grid_cd])
       return index == null ? NULL_COLOR : colors[index]

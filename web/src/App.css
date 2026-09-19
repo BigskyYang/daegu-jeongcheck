@@ -1138,6 +1138,11 @@ summary .tree-name {
   padding: 0;
 }
 
+.legend-footnote {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
 .legend li {
   display: flex;
   align-items: center;
