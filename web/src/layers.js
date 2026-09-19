@@ -11,6 +11,12 @@ const K = (v) => (v == null ? 'null' : String(v))
 const typeColor = (id) =>
   id == null ? NULL_COLOR : TYPE_PALETTE[(id - 1) % TYPE_PALETTE.length]
 
+const RATE_LABEL = {
+  rate_a: '추가 캐시백 (정책 A 현행 일괄)',
+  rate_b: '추가 캐시백 (정책 B 균등)',
+  rate_c: '추가 캐시백 (정책 C 우선순위 차등)',
+}
+
 export function buildLayers(meta, options = {}) {
   const { rateField = 'rate_c', rateDescription = null } = options
   const types = meta.types ?? {}
@@ -38,7 +44,7 @@ export function buildLayers(meta, options = {}) {
     {
       id: 'overview',
       label: '분석 가능 범위',
-      description: 'analysis_target=true인 500m 격자의 공간 범위',
+      description: '분석 대상 격자(대구 안, 점포 10개 이상)의 공간 범위',
       threshold: null,
       colorOf: () => OVERVIEW_COLOR,
       tallyKey: () => 'target',
@@ -75,17 +81,17 @@ export function buildLayers(meta, options = {}) {
       ],
     },
 
-    classLayer('axis1', 'axis1', '축1'),
-    classLayer('axis3', 'axis3', '축3'),
-    classLayer('axis4', 'axis4', '축4'),
+    classLayer('axis1', 'axis1', '축 1 수요 구조'),
+    classLayer('axis3', 'axis3', '축 3 경쟁 압력'),
+    classLayer('axis4', 'axis4', '축 4 고정비 부담'),
 
     {
       // 캐시백률 레이어는 필드 구동형이다. 정책 A/B/C 선택과 예산 시나리오가
       // 어느 열(rate_a / rate_b / rate_c / rate_c_budget_x07 / rate_c_budget_x13)을
       // 색칠할지 정하며, 색칠 로직 자체는 여기서만 산다.
       id: 'rate',
-      label: `캐시백률 (${rateField})`,
-      description: rateDescription ?? '추가 캐시백율 (decimal fraction, 0/0.03/0.05)',
+      label: RATE_LABEL[rateField] ?? `추가 캐시백 (${rateField})`,
+      description: rateDescription ?? '충전 할인 10% 위에 얹는 결제 캐시백 (0 / +3 / +5%p)',
       threshold: null,
       colorOf: (_t, a) =>
         a?.[rateField] == null ? NULL_COLOR : RATE_PALETTE[String(a[rateField])] ?? NULL_COLOR,

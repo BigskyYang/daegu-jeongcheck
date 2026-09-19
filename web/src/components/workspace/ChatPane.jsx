@@ -281,7 +281,7 @@ export default function ChatPane({ state, dispatch, collapsed = false, onToggleC
         )}
       </div>
       <footer className="chat-footer">
-        <span>후속 질문은 AI 연결 후 지원합니다.</span>
+        <span>후속 질문은 지원하지 않습니다. 새 질문은 오른쪽 버튼으로 시작하세요.</span>
         <button
           type="button"
           className="chat-back-button"
