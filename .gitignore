@@ -229,6 +229,10 @@ __marimo__/
 # Node
 node_modules/
 
+# AI 데모 replay 확인용 로컬 녹화 복사본 — 시연에 실제로 쓸 것만 나중에 개별 재포함한다
+# (AI_HANDOFF.md §3 "재생용으로 골라 복사한 녹화, 커밋 가능"이지만 지금은 로컬 확인 단계).
+/web/public/ai-recordings/
+
 # Solidity/Hardhat generated files and local secrets
 /ledger/node_modules/
 /ledger/artifacts/

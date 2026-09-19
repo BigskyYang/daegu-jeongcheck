@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.0",
+  "note": "docs/AI_HANDOFF.md §8.4 표를 그대로 옮긴 것. get_data_limitations({topics}) 는 topic 문자열(부분일치)로 items 를 필터링한다. topics 를 안 주면 전체를 돌려준다.",
+  "source_docs": [
+    "docs/DATA_INVENTORY.md",
+    "docs/MASTER_TABLE.md",
+    "docs/TYPOLOGY.md",
+    "docs/ALLOCATION.md",
+    "docs/AI_HANDOFF.md",
+    "CLAUDE.md"
+  ],
+  "items": [
+    {
+      "id": "payment_absent",
+      "topic": "결제액",
+      "statement": "대구로페이의 실제 격자별·가맹점별 결제 데이터가 이 저장소에 없다. 예산 배분은 발행액(3,000억)을 총량으로 놓고, 결제 비중을 가맹 가능 점포 수(pay_weight)로 추정한 상대 비중일 뿐이다.",
+      "plan_handling": "substitute → 가맹 가능 점포 수(pay_weight/pay_amount_krw). 절대 금액을 주장하지 않는다",
+      "warning_level": "caution",
+      "evidence": ["docs/ALLOCATION.md §1 (\"⚠️ 실 결제 데이터가 없다\")", "docs/ALLOCATION.md §0.3"]
+    },
+    {
+      "id": "footfall_absent",
+      "topic": "유동인구",
+      "statement": "data/ 에 유동인구·생활인구·통신 기반 인구 데이터가 없다. 조사된 614개(이후 616개) 파일 중 유동인구 관련 데이터셋은 목록에 없다.",
+      "plan_handling": "unavailable. 대체 제안 시 종사자 수 기반 지표(예: 근무 인구 비중)를 쓰되 방문·유동 수요를 측정한 것이 아님을 명시. caution",
+      "warning_level": "high",
+      "evidence": ["docs/DATA_INVENTORY.md §1 (최상위 구성 표 — 유동인구/생활인구 데이터셋 부재)"]
+    },
+    {
+      "id": "trade_area_absent",
+      "topic": "상권 경계",
+      "statement": "상권(상권경계) 폴리곤이 data/ 어디에도 없다. \"상권 유형화\"는 500m 격자 통계 + POI(상가정보·인허가 등)로 파생해야 한다.",
+      "plan_handling": "500m 격자로 대체. info",
+      "warning_level": "info",
+      "evidence": ["docs/DATA_INVENTORY.md C-13"]
+    },
+    {
+      "id": "sgis_masking",
+      "topic": "SGIS 0",
+      "statement": "SGIS 격자통계는 소규모값(인구<5, 사업체·종사자<3)을 0 또는 하한값(5/3)으로 확률 대체하고 ±7(인구)·±4(사업체·종사자) 노이즈를 섞는다(iLBA). 값 0은 실제 0과 마스킹된 소규모값이 뒤섞여 구분할 수 없다.",
+      "plan_handling": "partial. 절대 카운트로 신뢰하지 않고 구간화·스무딩·POI 교차검증으로 흡수. caution",
+      "warning_level": "caution",
+      "evidence": [
+        "docs/DATA_INVENTORY.md C-15",
+        "docs/MASTER_TABLE.md §3 (biz_2024=0 인 338격자 중 74격자(21.9%)에 실제 상가정보 점포 1~3개가 존재하는 것을 실측으로 확인)"
+      ]
+    },
+    {
+      "id": "biz_panel_step",
+      "topic": "사업체 시계열",
+      "statement": "500m 격자통계의 사업체·종사자 보유 격자 수가 2018→2024 사이 계속 늘고, 특히 2019→2020 전이에 계단식으로 급증한다(마스터 프레임 기준 biz>0 격자 +23%, 그중 2019→2020 만 전년비 +13.4%). 원인(iLBA 억제규칙 변화 / 조사 커버리지 확대 / 실제 사업체 증가)이 판정되지 않았다.",
+      "plan_handling": "추세·성장률 분석 시 partial. 2019→2020 계단을 피하려면 2020년 이후를 시작점으로 쓴다. high",
+      "warning_level": "high",
+      "evidence": ["docs/DATA_INVENTORY.md C-18", "docs/PANEL_VALIDITY.md(진단 표 전체, 미열람)"]
+    },
+    {
+      "id": "franchise_exclusion",
+      "topic": "가맹 제외",
+      "statement": "대구로페이 공식 가맹 제외 업종 목록이 data/ 에 없어, 상가정보 상권업종소분류명 키워드(유흥·무도·복권·카지노·마사지·안마) 근사로 1,786건(1.51%)만 제외했다(store_cnt). 노래방·비디오방·전자게임장·목욕탕·주류/담배 소매 등은 제외하지 않았다. 대형마트·백화점·SSM 은 상가정보 분류상 동네 슈퍼와 구분이 안 돼 store_cnt 필터로는 제외되지 않고, 배분 단계에서 대규모점포 원장·건물명 매칭으로 별도 식별(n_large, n_ssm)했다.",
+      "plan_handling": "caution",
+      "warning_level": "caution",
+      "evidence": ["docs/MASTER_TABLE.md §2, §2.3", "docs/DATA_INVENTORY.md C-19", "docs/ALLOCATION.md §1.3"]
+    },
+    {
+      "id": "permit_coord_missing",
+      "topic": "인허가 좌표",
+      "statement": "일반음식점 인허가 좌표 결측 3,975건(4.09%)이 폐업 건에 치우쳐 있다(폐업 3,664건=폐업의 5.4%, 영업 311건=영업의 1.1%). 폐업연도가 오래될수록 결측률이 높다(~2009년 10.2% → 2021~2025년 1% 미만). 최근 1년 폐업 결측률 1.76%, 최근 3년 0.99%로 전체기간(5.4%)보다 훨씬 낮다.",
+      "plan_handling": "전체 기간 지표(permit_closed_cnt)는 caution. 최근 1·3년 창(permit_closed_1y/3y)은 편향이 작아 상대적으로 안전",
+      "warning_level": "caution",
+      "evidence": ["docs/DATA_INVENTORY.md C-20", "docs/MASTER_TABLE.md §1.4"]
+    },
+    {
+      "id": "permit_2000_artifact",
+      "topic": "인허가 연도",
+      "statement": "일반음식점 인허가일자 기준 2000~2002년 개업 수가 직전·직후의 2~3배로 튄다(LOCALDATA 전산화 시점의 일괄등록 아티팩트로 추정, 문서·데이터로 확인 불가). 현재 영업중 업소의 9.18%(2,670/29,088건)가 이 구간에 인허가돼 있고, 이를 제외하면 격자의 45.02%에서 permit_age_median 이 변동한다(대부분 업력이 낮아지는 방향).",
+      "plan_handling": "업력 지표(permit_age_median/p25/p75) 해석 시 caution. 최근 1·3년 개폐업 지표는 영향 없음",
+      "warning_level": "caution",
+      "evidence": ["docs/DATA_INVENTORY.md C-21", "docs/TYPOLOGY.md §5.1"]
+    },
+    {
+      "id": "subway_no_coords",
+      "topic": "도시철도역",
+      "statement": "대구교통공사 역주소 CSV(94개 역)에 좌표 컬럼이 없고 도로명주소만 있다. 지오코딩이 수행되지 않아 역 위치 기반 분석(역세권 등)이 불가능하다.",
+      "plan_handling": "unavailable(역세권 분석)",
+      "warning_level": "high",
+      "evidence": ["docs/DATA_INVENTORY.md C-16"]
+    },
+    {
+      "id": "bigstore_partial_coords",
+      "topic": "대규모점포",
+      "statement": "대규모점포 인허가 232건 중 61건이 좌표 없음(영업/정상 158건 중 46건, 29%). 배분 단계(가맹 제외 식별)는 좌표 조인 대신 상가정보 건물명 부분일치로 대체했다 — 건물명이 비어 있는 입점 점포는 식별에서 누락된다.",
+      "plan_handling": "caution",
+      "warning_level": "caution",
+      "evidence": ["docs/DATA_INVENTORY.md C-7", "docs/ALLOCATION.md §1.3, §7-3"]
+    },
+    {
+      "id": "no_household_500m",
+      "topic": "가구·주택",
+      "statement": "500m 격자통계에는 인구·사업체·종사자 3종만 있고 가구·주택 통계가 없다. 가구·주택은 1km 격자(2024 단일 연도, 전국)에만 있다.",
+      "plan_handling": "unavailable, 또는 1km 대체 시 해상도가 달라진다는 경고와 함께 제시",
+      "warning_level": "caution",
+      "evidence": ["docs/DATA_INVENTORY.md §3 (커버리지 매트릭스 — 500m 행에 가구·주택 '—')", "docs/DATA_INVENTORY.md C-11"]
+    },
+    {
+      "id": "no_sigungu_field",
+      "topic": "시군구",
+      "statement": "웹 데이터(typology/metrics/allocation.json)에는 시군구 필드가 없다. 실측 확인 결과 typology.json 레코드에는 adm_dong(행정동명)만 있고 시군구 컬럼은 존재하지 않는다.",
+      "plan_handling": "행정동 단위로만 가능. 시군구가 꼭 필요하면 확인 필요",
+      "warning_level": "info",
+      "evidence": ["web/public/data/typology.json (필드 목록 실측, 2026-09-16)", "docs/WEB_DATA.md"]
+    },
+    {
+      "id": "gunwi_status",
+      "topic": "군위군",
+      "statement": "대구 안에 이미 15%(인구감소지역 수준) 적용 구역이 존재하는지(군위군의 행정안전부 인구감소지역 지정 여부)를 data/ 안에서 확인할 수 없다 — 전 디렉터리 문자열 검색 결과 \"인구감소\" 일치 0건. 지시에 따라 웹 검색은 하지 않았다.",
+      "plan_handling": "확인 필요. 지정 대상으로 확인되면 군위군 소재 격자의 기준선이 이미 15%라는 뜻이 되어 배분을 다시 계산해야 하지만, 현재 배분은 이를 반영하지 않았다",
+      "warning_level": "caution",
+      "evidence": ["docs/ALLOCATION.md §0.2", "web/public/data/meta.json limitations"]
+    },
+    {
+      "id": "effect_not_modeled",
+      "topic": "효과",
+      "statement": "캐시백 지급이 소비 이동·매출 증가에 미치는 효과를 이 시스템은 산출하지 않는다. 탄력성·유동인구 변화·매출 증가액을 추정하지 않았다.",
+      "plan_handling": "out_of_scope",
+      "warning_level": "high",
+      "evidence": ["CLAUDE.md 배분 확정 사항 (\"캐시백의 소비 이동 효과를 주장하지 않는다. 배분만 계산한다\")", "docs/ALLOCATION.md 범위 선언, 한계 12"]
+    },
+    {
+      "id": "raw_reprocessing",
+      "topic": "원본 재가공",
+      "statement": "data/ 원본(SHP·zip 등 약 3GB)을 이 AI 연동에서 실시간으로 재가공하지 않는다. 서버는 web/public/data/*.json(사전 계산·검증된 산출물)만 읽으며 data/, data_processed/ 는 건드리지 않는다.",
+      "plan_handling": "원본에만 있는 자료가 필요하면 data_request 또는 out_of_scope로 안내(시연 범위)",
+      "warning_level": "info",
+      "evidence": ["docs/AI_HANDOFF.md §2 (\"AI 담당이 건드리지 않는 것: data/, data_processed/, web/public/data/*.json\")", "docs/AI_HANDOFF.md §8.1"]
+    }
+  ]
+}
