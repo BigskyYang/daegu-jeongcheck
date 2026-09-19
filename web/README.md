@@ -51,7 +51,7 @@ scripts/
   build-ai-fixtures.mjs mock 이벤트 생성기
 ```
 
-원장 등록·가상 결제·변경 시도 화면과 FastAPI 클라이언트(`api.js`)는 새 흐름에서 쓰지 않아 삭제했다. 백엔드(`backend/`, `ledger/`)는 그대로 있다.
+원장 등록·가상 결제·변경 시도 화면과 FastAPI 클라이언트(`api.js`)는 새 흐름에서 쓰지 않아 삭제했고, 블록체인 원장(`ledger/`)과 FastAPI 백엔드(`backend/`)도 최종 제출 전에 저장소에서 삭제했다.
 
 ## 표현 제약
 

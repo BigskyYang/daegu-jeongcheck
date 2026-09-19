@@ -11,7 +11,7 @@
 | `typology.json` | 8,692 | `in_daegu`, `analysis_target`, 4축 값·등급, 유형, 행정동 |
 | `metrics.json` | 8,692 | EPSG:5179 중심점, 2018~2024 인구·사업체·종사자, 점포·인허가 지표 |
 | `allocation.json` | 8,692 | 정책 A/B/C의 추가 캐시백율, 배정액, 근거 플래그·민감도 열 |
-| `meta.json` | 해당 없음 | 파일 경로, 정의, 보고서 확정 통계, 한계, 원장 요약 |
+| `meta.json` | 해당 없음 | 파일 경로, 정의, 보고서 확정 통계, 한계 |
 
 각 파일의 최상위 `schema_version`은 현재 `1.0.0`이고 키는 `grid_cd`다. JSON은 UTF-8, RFC 8259, `allow_nan=False`로 쓴다. 결측은 `null`이며 0이나 빈 문자열로 바꾸지 않는다. 불리언은 JSON `true`/`false`, 정수형 원본 값은 정수로 보존한다.
 
@@ -40,4 +40,4 @@ python scripts/export_web_data.py
 python -m unittest tests/test_web_export.py
 ```
 
-검증은 JSON 파싱·비유한수 금지, 8,692개 `grid_cd` 집합·중복·정렬, 대구 5,974개·target 833개·유형 828개, 정책 C 0/3/5%p 분포, 보고서·원장 매니페스트 일치, 두 번 내보낸 SHA-256 동일성, `grids.geojson` SHA-256 불변을 확인한다. 내보내기 스크립트는 임의의 점수·율·유형을 계산하거나 추가하지 않는다.
+검증은 JSON 파싱·비유한수 금지, 8,692개 `grid_cd` 집합·중복·정렬, 대구 5,974개·target 833개·유형 828개, 정책 C 0/3/5%p 분포, 두 번 내보낸 SHA-256 동일성, `grids.geojson` SHA-256 불변을 확인한다. 내보내기 스크립트는 임의의 점수·율·유형을 계산하거나 추가하지 않는다.

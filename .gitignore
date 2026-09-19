@@ -233,20 +233,9 @@ node_modules/
 # (AI_HANDOFF.md §3 "재생용으로 골라 복사한 녹화, 커밋 가능"이지만 지금은 로컬 확인 단계).
 /web/public/ai-recordings/
 
-# Solidity/Hardhat generated files and local secrets
-/ledger/node_modules/
-/ledger/artifacts/
-/ledger/cache/
-/ledger/coverage/
-/ledger/typechain-types/
-/ledger/.env
-/ledger/data/local-deployment.json
-
-# FastAPI local environment and secrets
-/backend/.venv/
-/backend/.env
-/backend/.pytest_cache/
-/backend/**/__pycache__/
+# 삭제한 블록체인 원장(ledger/)·FastAPI(backend/)의 로컬 잔여물 — 빌드 산출물·venv·env 가 남아 있을 수 있어 통째로 무시한다
+/ledger/
+/backend/
 
 # 로컬 분석 점검 산출물과 외부 디자인 참고 자료 (미커밋)
 /analysis/
