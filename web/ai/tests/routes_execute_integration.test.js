@@ -7,7 +7,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { handleExecute } from '../routes/execute.js'
@@ -37,7 +37,10 @@ function toolUse(id, name, input) {
 
 const ENV = { ANTHROPIC_API_KEY: 'test-key-not-actually-used' }
 
-test('execute 통합: 녹화 plan → 스크립트 스텁이 deliverables 대로 도구를 부르고 submit_report 로 끝난다', async () => {
+// 녹화 원본(web/ai/recordings/)은 .gitignore 대상이라 저장소만 받은 환경에는 없다 — 그때는 건너뛴다.
+const SKIP_REASON = existsSync(RECORDING_PATH) ? false : '녹화 원본 없음 (web/ai/recordings/ 는 저장소 미포함)'
+
+test('execute 통합: 녹화 plan → 스크립트 스텁이 deliverables 대로 도구를 부르고 submit_report 로 끝난다', { skip: SKIP_REASON }, async () => {
   const plan = loadRecordedPlan()
   assert.equal(plan.deliverables.length, 6) // d_tbl_5p, d_tbl_3p, d_chart_type, d_map_rate, d_axes_aux, d_report
 
