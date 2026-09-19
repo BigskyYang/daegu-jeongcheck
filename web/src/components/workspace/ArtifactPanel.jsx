@@ -5,6 +5,7 @@ import ChartView from './ChartView.jsx'
 import MapArtifactView from './MapArtifactView.jsx'
 import SaveAssetButton from './SaveAssetButton.jsx'
 import { mapIdForAxis, mapLayersOf } from './mapLayers.js'
+import { distinctDigits, formatAxisValue } from './axisValue.js'
 import { buildReportMarkdown, downloadText, tableToCsv } from '../../exporters.js'
 
 const TABLE_PREVIEW_ROWS = 100
@@ -86,14 +87,10 @@ function TableView({ artifact, state, dispatch }) {
   )
 }
 
-const formatValue = (value, format) => {
-  if (value == null) return '값 없음'
-  return format === 'percent' ? `${Math.round(value * 1000) / 10}%` : value.toLocaleString('ko-KR', { maximumFractionDigits: 4 })
-}
-
 function AxisView({ artifact, artifacts, state, dispatch }) {
   const { stats } = artifact
-  const pct = (value) => formatValue(value, artifact.format)
+  const digits = distinctDigits(Object.values(stats?.quantiles ?? {}))
+  const pct = (value) => formatAxisValue(value, artifact, digits)
   const reasons = Object.entries(stats?.null_reasons ?? {})
   return (
     <article className="axis-view">

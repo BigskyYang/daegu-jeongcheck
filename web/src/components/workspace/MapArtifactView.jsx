@@ -4,9 +4,10 @@ import Legend from '../Legend.jsx'
 import DetailPanel from '../DetailPanel.jsx'
 import { loadMetrics } from '../../data.js'
 import { NULL_COLOR, orderedColors } from '../../palette.js'
+import { distinctDigits, formatAxisValue } from './axisValue.js'
 
-function binLabel(bins, index, format) {
-  const f = (v) => (format === 'percent' ? `${Math.round(v * 1000) / 10}%` : v.toLocaleString('ko-KR', { maximumFractionDigits: 4 }))
+function binLabel(bins, index, layer, digits) {
+  const f = (v) => formatAxisValue(v, layer, digits)
   if (index === 0) return `${f(bins[0])} 미만`
   if (index === bins.length) return `${f(bins[bins.length - 1])} 이상`
   return `${f(bins[index - 1])} 이상 ${f(bins[index])} 미만`
@@ -14,7 +15,8 @@ function binLabel(bins, index, format) {
 
 // artifact.layer.type === 'axis' — 서버가 계산한 grid_cd → 값, 구간 경계(bins)로 색칠한다.
 function buildAxisLayer(artifact) {
-  const { values, bins, format } = artifact.layer
+  const { values, bins } = artifact.layer
+  const digits = distinctDigits(bins)
   // 구간 색은 캐시백 레이어와 같은 순서형 램프를 쓴다 (palette.js 색 규칙).
   const colors = orderedColors(bins.length + 1)
   const classOf = (value) => {
@@ -38,7 +40,7 @@ function buildAxisLayer(artifact) {
     swatches: [
       ...Array.from({ length: bins.length + 1 }, (_, index) => ({
         key: index,
-        label: binLabel(bins, index, format),
+        label: binLabel(bins, index, artifact.layer, digits),
         color: colors[index],
       })),
       { key: null, label: '값 없음 (0 아님)', color: NULL_COLOR },
