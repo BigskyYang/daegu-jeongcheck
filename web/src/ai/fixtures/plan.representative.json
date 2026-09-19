@@ -609,7 +609,7 @@
       "name": "경쟁 압력",
       "status": "existing",
       "role": "priority_tier",
-      "formula_display": "store_cnt / (pop_2024 + emp_2024)",
+      "formula_display": "경쟁 압력 = 점포 수 ÷ (2024년 거주인구 + 2024년 종사자 수)",
       "null_rule": "인구·종사자 합이 없으면 값 없음"
      },
      {
@@ -617,7 +617,7 @@
       "name": "고정비 부담",
       "status": "existing",
       "role": "priority_tier",
-      "formula_display": "격자 내 개별공시지가 필지 중앙값(원/㎡)",
+      "formula_display": "고정비 부담 = 격자 내 개별공시지가 필지 중앙값(원/㎡)",
       "null_rule": "격자 안 필지가 없으면 값 없음"
      },
      {
@@ -625,7 +625,7 @@
       "name": "개·폐업 흐름",
       "status": "existing",
       "role": "within_type_sort",
-      "formula_display": "(permit_open_3y - permit_closed_3y) / store_cnt_food",
+      "formula_display": "개·폐업 흐름 = (최근 3년 음식점 개업 수 − 최근 3년 음식점 폐업 수) ÷ 최근 3년 음식점포 수",
       "null_rule": "최근 3년 개폐업 0건 또는 음식 점포 0이면 값 없음"
      },
      {
@@ -633,7 +633,7 @@
       "name": "수요 구조",
       "status": "existing",
       "role": "typology",
-      "formula_display": "emp_2024 / pop_2024",
+      "formula_display": "수요 구조 = 2024년 종사자 수 ÷ 2024년 거주인구",
       "null_rule": "인구가 없으면 값 없음"
      },
      {
@@ -641,7 +641,7 @@
       "name": "음식점 폐업 압력",
       "status": "new",
       "role": "descriptive",
-      "formula_display": "permit_closed_3y / permit_open_cnt",
+      "formula_display": "최근 3년 음식점 폐업 수 ÷ 영업중 음식점 수",
       "spec": {
        "id": "new_closure_pressure",
        "name": "음식점 폐업 압력",
@@ -665,7 +665,7 @@
       "name": "사업체 증가율 (2020→2024)",
       "status": "new",
       "role": "descriptive",
-      "formula_display": "(biz_2024 − biz_2020) / biz_2020",
+      "formula_display": "(2024년 사업체 수 − 2020년 사업체 수) ÷ 2020년 사업체 수 (증가율)",
       "spec": {
        "id": "new_biz_growth_2020_2024",
        "name": "사업체 증가율 (2020→2024)",
@@ -689,7 +689,7 @@
       "name": "인구 변화율 (2018→2024)",
       "status": "new",
       "role": "descriptive",
-      "formula_display": "(pop_2024 − pop_2018) / pop_2018",
+      "formula_display": "(2024년 거주인구 − 2018년 거주인구) ÷ 2018년 거주인구 (증가율)",
       "spec": {
        "id": "new_pop_change_2018_2024",
        "name": "인구 변화율 (2018→2024)",

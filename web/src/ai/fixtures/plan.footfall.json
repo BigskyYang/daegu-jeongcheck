@@ -394,7 +394,7 @@
       "name": "근무 인구 비중",
       "status": "new",
       "role": "descriptive",
-      "formula_display": "emp_2024 / (pop_2024 + emp_2024)",
+      "formula_display": "2024년 종사자 수 ÷ (2024년 거주인구 + 2024년 종사자 수)",
       "spec": {
        "id": "new_worker_share",
        "name": "근무 인구 비중",
