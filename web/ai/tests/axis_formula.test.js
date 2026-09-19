@@ -20,7 +20,7 @@ test('§7[E] generateAxisFormula: ratio 는 "분자 ÷ 분모" 형태로 라벨�
 
 test('§7[E] generateAxisFormula: 필드가 여러 개면 괄호로 묶어 더한다', () => {
   const f = generateAxisFormula({ op: 'ratio', a: { fields: ['store_cnt'] }, b: { fields: ['pop_2024', 'emp_2024'] } }, catalog)
-  assert.equal(f, '점포 수 ÷ (2024년 거주인구 + 2024년 종사자 수)')
+  assert.equal(f, '점포 수(유흥·도박·마사지 등 제외) ÷ (2024년 거주인구 + 2024년 종사자 수)')
 })
 
 test('§7[E] generateAxisFormula: growth_rate 는 "(a − b) ÷ b (증가율)" 형태', () => {

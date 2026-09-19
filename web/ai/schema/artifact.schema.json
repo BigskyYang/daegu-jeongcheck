@@ -106,7 +106,8 @@
                 "axis_id": { "type": "string" },
                 "bins": { "type": "array", "items": { "type": ["number", "null"] } },
                 "values": { "type": "object" },
-                "format": { "enum": ["percent", "number"] }
+                "format": { "enum": ["percent", "number"] },
+                "unit": { "type": "string" }
               }
             }
           ]
@@ -148,6 +149,7 @@
         "formula_display": { "type": "string" },
         "null_rule": { "type": "string" },
         "format": { "enum": ["percent", "number"] },
+        "unit": { "type": "string" },
         "stats": {
           "type": "object",
           "additionalProperties": false,

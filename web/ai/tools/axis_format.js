@@ -18,15 +18,34 @@
 // §7 [D-2](2026-09-19, FE 피드백 — "format 이 없으면 범례가 소수로 나온다"): 기존 축(axis1~4)은
 // axis_formula.js 의 EXISTING_AXIS_FORMULAS 와 같은 방식으로 **서버 고정값**을 쓴다 — 아래
 // determineAxisFormat(단위 비교 규칙)을 타지 않는다. 이 네 값은 typology 빌드 스크립트가 이미
-// 확정한 표시 방식이지 이 파일의 판정 로직이 새로 정하는 게 아니다: axis1·axis2 는 비율(emp/pop,
-// (open−closed)/store_cnt_food)로 percent, axis3 는 "점포 수 ÷ 활동인구"(밀도, 개 ≠ 명)라
-// number, axis4 는 원/㎡ 금액이라 number — §7[D] 분류표의 결론과 일치한다(그 표는 "새 규칙을
-// 적용했다면"이라는 가정이었는데, 이 값들은 그 결론 그대로를 고정값으로 쓴다).
+// 확정한 표시 방식이지 이 파일의 판정 로직이 새로 정하는 게 아니다: axis2 는 비율((open−closed)/
+// store_cnt_food)로 percent, axis3 는 "점포 수 ÷ 활동인구"(밀도, 개 ≠ 명)라 number, axis4 는
+// 원/㎡ 금액이라 number.
+//
+// §4(2026-09-20, FE 합의): axis1(수요 구조)은 percent 에서 number 로 바꿨다 — §7[D-2] 실측에서
+// axis1 값이 233.2(percent 로 표시하면 23,320%)까지 가는 극단값 문제가 드러났고(§7[D-2]·§8
+// FE 질문 참고), FE 는 이걸 "종사자 수가 거주인구의 몇 배"라는 number + unit("배") 표시로
+// 바꾸기로 했다. §7[D] 분류표(단위 비교 규칙을 적용했다면 emp/pop 이 명÷명이라 percent)와
+// 어긋나는 값이지만, 이 표는 기존 축엔 애초에 적용되지 않는다(바로 위 주석 — 단위 비교 로직
+// 자체를 안 탄다) — 그러니 이 값은 그 규칙을 어기는 게 아니라 규칙이 안 미치는 자리에 FE 가
+// 직접 정한 표시 방식이다.
 export const EXISTING_AXIS_FORMATS = {
-  axis1: 'percent',
+  axis1: 'number',
   axis2: 'percent',
   axis3: 'number',
   axis4: 'number',
+}
+
+// §4(2026-09-20): axis1 에만 unit("배")을 붙인다 — "다른 축은 unit 을 보내지 마"(FE 표시
+// 규칙이 소수 첫째 자리라 원/㎡·비율 같은 값엔 안 맞는다). 새 축(status:"new")은 이 함수가
+// 아예 안 불린다 — unit 은 기존 축 전용 선택 필드다.
+export const EXISTING_AXIS_UNITS = {
+  axis1: '배',
+}
+
+export function resolveAxisUnit(axisPlanEntry) {
+  if (axisPlanEntry?.status !== 'existing') return undefined
+  return EXISTING_AXIS_UNITS[axisPlanEntry.id]
 }
 
 // compute_axis 의 실행 결과 하나에 쓸 format 을 최종적으로 정한다. axisPlanEntry 가

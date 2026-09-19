@@ -5,7 +5,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { determineAxisFormat, resolveAxisFormat } from '../tools/axis_format.js'
+import { determineAxisFormat, resolveAxisFormat, resolveAxisUnit } from '../tools/axis_format.js'
 import { loadCatalog } from '../tools/get_field_catalog.js'
 import { executeTool } from '../tools/definitions.js'
 
@@ -69,16 +69,17 @@ test('§7[D-2] definitions.js compute_axis: format 을 판정 못 하면 number 
 test('§7[D-2] resolveAxisFormat: status="existing" 이면 EXISTING_AXIS_FORMATS 고정값을 쓴다(단위 비교 안 함)', () => {
   // a/b 필드를 일부러 단위가 안 맞게 줘도(원래는 number 판정) existing 이면 무시하고 고정값을 쓴다.
   const bogusSpec = { id: 'axis3', name: '경쟁 압력', op: 'ratio', a: { fields: ['store_cnt'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }
-  assert.equal(resolveAxisFormat({ id: 'axis1', status: 'existing' }, bogusSpec, catalog), 'percent')
+  assert.equal(resolveAxisFormat({ id: 'axis1', status: 'existing' }, bogusSpec, catalog), 'number') // §4(2026-09-20, FE 합의): number + unit "배"
   assert.equal(resolveAxisFormat({ id: 'axis2', status: 'existing' }, bogusSpec, catalog), 'percent')
   assert.equal(resolveAxisFormat({ id: 'axis3', status: 'existing' }, bogusSpec, catalog), 'number')
   assert.equal(resolveAxisFormat({ id: 'axis4', status: 'existing' }, bogusSpec, catalog), 'number')
 })
 
 test('§7[D-2] definitions.js compute_axis: axisPlan.status="existing"(axis1~4)이면 단위 비교 없이 고정 format 을 쓴다', () => {
-  // compute_axis 자신은 op:"difference" 를 써도(단위 비교 규칙대로면 number) status:"existing"
-  // 이면 EXISTING_AXIS_FORMATS.axis1(percent)을 그대로 써야 한다 — 판정 로직 자체를 안 탄다.
-  const spec = { id: 'axis1', name: '수요 구조', op: 'difference', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }
+  // compute_axis 자신은 op:"growth_rate" 를 써도(기계적 규칙대로면 항상 percent) status:
+  // "existing" 이면 EXISTING_AXIS_FORMATS.axis1(number, §4 2026-09-20 FE 합의)을 그대로
+  // 써야 한다 — 판정 로직 자체를 안 탄다.
+  const spec = { id: 'axis1', name: '수요 구조', op: 'growth_rate', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }
   const plan = {
     axes: [{ id: 'axis1', name: '수요 구조', status: 'existing', role: 'typology', null_rule: 'r' }],
     new_assets: [{ id: 'axis1', kind: 'axis', name: '수요 구조', description: '설명' }],
@@ -86,5 +87,32 @@ test('§7[D-2] definitions.js compute_axis: axisPlan.status="existing"(axis1~4)�
   const ctx = { artifacts: [], axisValues: new Map(), emit: (e) => {}, plan }
   executeTool('compute_axis', spec, ctx, {}, 'toolu_axis1')
   const artifact = ctx.artifacts.find((a) => a.kind === 'axis')
-  assert.equal(artifact.format, 'percent', 'op 가 difference 라도 existing 축은 고정값(percent)을 써야 한다')
+  assert.equal(artifact.format, 'number', 'op 가 growth_rate 라도 existing 축은 고정값(number)을 써야 한다')
+  assert.equal(artifact.unit, '배', 'axis1 은 unit "배" 를 가져야 한다(§4)')
+})
+
+// ---------- §4(2026-09-20): unit 은 axis1 에만, 나머지는 아예 없어야 한다 ----------
+
+test('§4 resolveAxisUnit: axis1(existing)만 "배", axis2~4(existing)는 undefined', () => {
+  assert.equal(resolveAxisUnit({ id: 'axis1', status: 'existing' }), '배')
+  assert.equal(resolveAxisUnit({ id: 'axis2', status: 'existing' }), undefined)
+  assert.equal(resolveAxisUnit({ id: 'axis3', status: 'existing' }), undefined)
+  assert.equal(resolveAxisUnit({ id: 'axis4', status: 'existing' }), undefined)
+})
+
+test('§4 resolveAxisUnit: status="new" 축은(id 가 우연히 axis1 이어도) 항상 undefined다', () => {
+  assert.equal(resolveAxisUnit({ id: 'axis1', status: 'new' }), undefined)
+  assert.equal(resolveAxisUnit(undefined), undefined)
+})
+
+test('§4 definitions.js compute_axis: axis2~4(existing)와 새 축은 artifact 에 unit 필드 자체가 없다(undefined 로 안 채움)', () => {
+  const spec = { id: 'axis3', name: '경쟁 압력', op: 'ratio', a: { fields: ['store_cnt'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }
+  const plan = {
+    axes: [{ id: 'axis3', name: '경쟁 압력', status: 'existing', role: 'typology', null_rule: 'r' }],
+    new_assets: [{ id: 'axis3', kind: 'axis', name: '경쟁 압력', description: '설명' }],
+  }
+  const ctx = { artifacts: [], axisValues: new Map(), emit: (e) => {}, plan }
+  executeTool('compute_axis', spec, ctx, {}, 'toolu_axis3')
+  const artifact = ctx.artifacts.find((a) => a.kind === 'axis')
+  assert.equal('unit' in artifact, false)
 })

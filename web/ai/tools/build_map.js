@@ -46,6 +46,9 @@ export function buildMap(input, ctx = {}) {
           bins,
           values: axisEntry.values,
           format: axisEntry.format,
+          // §4(2026-09-20): unit 은 선택 필드 — axisEntry.unit 이 없으면(대부분의 축) 아예
+          // 안 넣는다, undefined 로 채우지 않는다(compute_axis 케이스와 같은 규칙).
+          ...(axisEntry.unit ? { unit: axisEntry.unit } : {}),
         },
         notes: [],
       },

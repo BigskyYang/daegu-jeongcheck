@@ -128,3 +128,35 @@ test('§7[C] execute: plan.in_scope===true 면 (다른 조건이 맞으면) in_s
   const events = res.getEvents()
   assert.equal(events.some((e) => e.type === 'error' && /in_scope/.test(e.message ?? '')), false)
 })
+
+// ---------- §4(2026-09-20): axis1 의 unit("배")이 map artifact 까지 그대로 전달되는지 ----------
+
+test('§4 compute_axis(axis1) → build_map(type:axis): map artifact 의 layer.unit 이 axis artifact 의 unit 과 같다("배")', () => {
+  const spec = { id: 'axis1', name: '수요 구조', op: 'ratio', a: { fields: ['emp_2024'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }
+  const plan = {
+    axes: [{ id: 'axis1', name: '수요 구조', status: 'existing', role: 'typology', null_rule: 'r' }],
+    new_assets: [{ id: 'axis1', kind: 'axis', name: '수요 구조', description: '설명' }],
+  }
+  const ctx = makeCtx({ plan })
+  executeTool('compute_axis', spec, ctx, {}, 'toolu_axis1')
+  const axisArtifact = ctx.artifacts.find((a) => a.kind === 'axis')
+  assert.equal(axisArtifact.format, 'number')
+  assert.equal(axisArtifact.unit, '배')
+
+  executeTool('build_map', { title: '수요 구조 지도', layer: { type: 'axis', axis_id: 'axis1' } }, ctx, {}, 'toolu_map1')
+  const mapArtifact = ctx.artifacts.find((a) => a.kind === 'map')
+  assert.equal(mapArtifact.layer.unit, '배')
+})
+
+test('§4 compute_axis(axis3, existing) → build_map: unit 이 없는 축은 map artifact 에도 layer.unit 자체가 없다', () => {
+  const spec = { id: 'axis3', name: '경쟁 압력', op: 'ratio', a: { fields: ['store_cnt'] }, b: { fields: ['pop_2024'] }, population: 'analysis_target' }
+  const plan = {
+    axes: [{ id: 'axis3', name: '경쟁 압력', status: 'existing', role: 'typology', null_rule: 'r' }],
+    new_assets: [{ id: 'axis3', kind: 'axis', name: '경쟁 압력', description: '설명' }],
+  }
+  const ctx = makeCtx({ plan })
+  executeTool('compute_axis', spec, ctx, {}, 'toolu_axis3')
+  executeTool('build_map', { title: '경쟁 압력 지도', layer: { type: 'axis', axis_id: 'axis3' } }, ctx, {}, 'toolu_map3')
+  const mapArtifact = ctx.artifacts.find((a) => a.kind === 'map')
+  assert.equal('unit' in mapArtifact.layer, false)
+})
