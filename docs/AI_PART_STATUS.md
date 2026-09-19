@@ -1649,6 +1649,82 @@ axis3·axis4(number, 단위가 있는 값)는 상대적으로 완만하다 — �
 것이다. 계산 스크립트는 `web/ai/data/load.js`(axis1~4, `typology.json` 실측)와
 `web/ai/tools/compute_axis.js`(신규 축, 실제 재계산)를 그대로 썼다 — 라이브 호출 없음.
 
+### ㊱ [1]~[5] store_cnt 라벨 확정·axis2 분모 정정·store_cnt_food 노출 조사·axis1 number+단위·histogram 이상치 처리 (2026-09-20, 라이브 호출 없음)
+
+**[1] store_cnt/store_cnt_raw 라벨 확정**: 지시받은 대로 확정했다 —
+`store_cnt`: "점포 수" → **"점포 수(유흥·도박·마사지 등 제외)"**, `store_cnt_raw`: "점포 수(필터 전)"
+→ **"점포 수(업종 필터 미적용)"**(`web/ai/knowledge/data_catalog.json`).
+
+**[2] axis2 고정 formula_display 분모 정정**: `store_cnt_food` 는 "최근 3년" 값이 아니라 상가정보
+'음식' 대분류 점포 수(가맹 제외 필터 적용, **현재 시점** 스냅샷)다(`TYPOLOGY.md §5.3` 재확인) —
+분자(개업·폐업 수)만 최근 3년 창이고 분모는 그 창과 무관하다. `web/ai/tools/axis_formula.js` 의
+`EXISTING_AXIS_FORMULAS.axis2` 를 `(최근 3년 음식점 개업 수 − 최근 3년 음식점 폐업 수) ÷ 음식
+점포 수`로 고쳤다(분모에서 "최근 3년" 뗌). `axis3` 의 고정 문구도 [1]에서 바뀐 `store_cnt`
+라벨과 맞춰 "점포 수(유흥·도박·마사지 등 제외)"로 같이 갱신했다(관련 테스트 기댓값도 갱신).
+`data_catalog.json` 의 `axis2_value.meaning`("...최근 3년 음식점포 대비 순증률")은 문장
+구조가 애매해서(수식하는 대상이 "순증"인지 "음식점포"인지) 건드리지 않았다 — 지시 범위가
+`formula_display` 였다.
+
+**[3] store_cnt_food 노출 가능 여부 — 확인 결과: 없다.** `docs/ALLOCATION.md §6.1`과
+`docs/TYPOLOGY.md §6.6`이 말하는 "재현·검증용 원자료" 표는 **`data_processed/allocation.parquet`
+(내부 Python 파이프라인 산출물, 40열)** 을 가리키는 것이었다 — 이 파일은 `web/public/data/`
+에 없다. 실제로 AI 에이전트가 읽는 세 웹 데이터 파일(`typology.json`·`metrics.json`·
+`allocation.json`, `web/ai/data/load.js` 가 읽는 파일 그대로)의 실제 키를 전부 확인했다 —
+**`store_cnt_food` 는 셋 중 어디에도 없다.** 즉 `data_catalog.json` 의 기존 서술("store_cnt_food
+자체는 typology/metrics/allocation.json 어디에도 없는 필드다")이 이미 맞았다 — 새로 노출할
+방법이 없어 지시대로 **보고만 하고 코드는 안 건드렸다**(라벨·caution 추가, permit_* 주의 문구
+갱신 전부 취소 — 가리킬 필드 자체가 없다). 보조 축 조건 1(분모 못 맞추면 만들지 않는다)도
+그대로 둔다.
+
+**[4] 수요 구조(axis1) format → number + unit "배"(FE 합의)**:
+- `web/ai/tools/axis_format.js` 의 `EXISTING_AXIS_FORMATS.axis1` 을 `'percent'` → **`'number'`**
+  로 바꿨다(§7[D-2] 에서 확인한 axis1 의 극단값 문제 — percent 로 보면 233.2 가 23,320%로
+  나온다 — 에 대한 FE 쪽 해법).
+- `EXISTING_AXIS_UNITS = { axis1: '배' }` + `resolveAxisUnit(axisPlanEntry)` 를 새로 추가했다 —
+  `status:"existing"` 이고 `id==='axis1'` 일 때만 `'배'` 를 돌려주고, 나머지(axis2~4, 모든 새
+  축)는 `undefined` 다(지시대로 "다른 축은 unit 을 보내지 마").
+  `definitions.js` 의 `compute_axis` case 와 `build_map.js` 가 `format` 과 같은 자리에서
+  `unit` 을 조건부로(`unit` 이 있을 때만) artifact·`ctx.axisValues`·map layer 에 채운다 —
+  없으면 `unit` 키 자체가 안 생긴다(undefined 로 채우지 않음, 다른 필드들과 같은 원칙).
+- `web/ai/schema/artifact.schema.json` 의 `AxisArtifact` 와 `MapArtifact` 의 axis 레이어
+  변형에 선택 필드 `unit: {"type":"string"}` 을 추가했다(`TableArtifact.columns[].unit` 과
+  같은 패턴 — 선택, 문자열).
+- `docs/AI_HANDOFF.md` §6 계약에 `unit?: string` 한 줄씩 추가하고, "있으면 소수 첫째 자리 +
+  단위로 표시, 대부분의 축엔 없다(원/㎡ 등엔 이 표시 규칙이 안 맞는다)"를 명시했다.
+
+**[5] build_chart 히스토그램 양 끝 묶기(FE 요청)**: `web/ai/tools/build_chart.js` 의
+`histogram()` 을 다시 짰다 — 이전엔 min~max 를 등간격으로 나눠서, 분모가 작은 비율·증가율
+축(§7[D-2]·[4]에서 이미 확인한 극단값 문제)에서 거의 모든 격자가 첫 칸에 몰리는 문제가 있었다.
+이제 하위 1%(p1)~상위 1%(p99) 구간만 등간격으로 나누고, 그 밖의 값은 "하위 1% (N격자)"·
+"상위 1% (N격자)" 두 칸으로 묶는다. 해당 값이 없으면(예: 이상치가 아예 없는 축) 그 칸 자체를
+안 만든다. null 은 그대로 제외한다(변경 없음 — 그 카운트는 `compute_axis` 의 axis artifact
+`stats.n_null` 이 이미 따로 낸다). 모든 칸(가운데·양 끝)에 공통으로 `label` 문자열을 넣었다 —
+가운데 칸은 숫자 구간("12.3~34.5"), 양 끝은 한글 문구라 형태가 다르므로, `build_chart` 의
+tool description 에 "히스토그램은 `x.field:"label"` 을 쓴다"는 규칙을 추가했다(가운데 칸에만
+있는 `bin_start`/`bin_end` 로 x축을 잡으면 양 끝 칸이 빈값이 된다). `N`(`below_p1_count`/
+`above_p99_count`)은 `result`(모델이 보는 tool_result)에 그대로 낸다 — §7[F]에서 만든 facts
+대조 풀(이 실행의 모든 도구 결과)이 이 값을 자동으로 알게 된다(새 코드 불필요, 이미 있는
+`ctx.toolResultLog` 메커니즘에 그대로 올라탄다).
+
+**전후 비교**(지시대로 수요 구조·사업체 증가율로, `histogram_bins:10`, `analysis_target` 기준
+실측):
+
+| 축 | 이전(min~max 10칸) | 이후(p1~p99 10칸 + 이상치 2칸) |
+|---|---|---|
+| axis1(수요 구조) | `[788, 23, 7, 6, 2, 1, 0, 0, 0, 1]` — 95.2%가 첫 칸에 몰림 | 하위 1%(9) · `[741,28,14,11,6,3,2,4,1,0]` · 상위 1%(9) — 가운데 칸 대부분(9개 중 8개)에 값이 남는다 |
+| `aux_biz_growth`(사업체 증가율) | `[828, 1, 0, 0, 0, 0, 0, 0, 0, 1]` — 99.8%가 첫 칸에 몰려 사실상 그래프가 안 보인다 | 하위 1%(9) · `[31,331,308,86,36,9,3,3,2,3]` · 상위 1%(9) — 10칸 전부 값이 있고 분포 모양이 실제로 보인다 |
+
+axis1은 여전히 첫 칸에 89%가 몰린다(원래 분포 자체가 그만큼 왜도가 크다, §7[D-2]) — 완전히
+평평해지진 않지만 "그래프가 사실상 안 보이던" 상태(95~99.8%가 한 칸)에서는 벗어난다.
+
+**테스트**: `web/ai/tools/get_data_inventory.js` 의 axis1/axis3/axis4 설명(§2 tier 문구와는
+무관, [3] 조사 중 발견한 것 아님 — 그대로 둠), `axis_format.test.js`(갱신 2 + 신규 3),
+`execute_axis_map_link.test.js`(신규 2, unit 이 map artifact 까지 전달되는지),
+`build_artifacts.test.js`(갱신 1, 히스토그램 칸 수), 신규 `build_chart_histogram.test.js`(5개
+— 이상치 없음/있음/null 제외/result 계약/실제 axis1 패턴).
+
+`npm run test:ai` **176개** 통과(기존 166 + 신규 10). 라이브 호출 없음.
+
 ## 8. FE에 아직 답을 못 받은 것
 
 - §7 정렬 문언 중 "4자리에서 0이 되는 축은 표 열 대신 지도·분위수로"를
@@ -1657,10 +1733,13 @@ axis3·axis4(number, 단위가 있는 값)는 상대적으로 완만하다 — �
   의 `definition` 필드를 빼고 있다~~ → **§7㉚ [E-2](2026-09-20)에서 고침** — `definition` 을
   그대로 통과시키도록 수정했다(질문 종료, 아래 §7㉚ 참고).
 - ~~(2026-09-20, §7㉙ [D-2] 확인 중 발견) axis1(수요 구조) 값이 최대 233.2(중앙값의 약 645배)
-  까지 간다~~ → **§7㉟ [4](2026-09-20)에서 일반화** — axis1 만의 문제가 아니라 분모가 작은
-  비율·증가율 축 전반의 문제로 질문을 넓히고, 각 축의 p95·p99 까지 표로 붙였다(아래 §7㉟ 참고).
-  **지도 범례·그래프 축에서 극단값을 어떻게 보여줄지(분위수 기반 범례, 상한 클리핑+이상치 안내
-  등)** FE 판단 필요 — 표는 §7㉟ [4].
+  까지 간다~~ → **§7㉟ [4](2026-09-20)에서 일반화, §7㊱ [4]·[5]에서 axis1·히스토그램 부분은
+  처리함**. axis1 자체는 `number`+`unit:"배"` 로(§7㊱[4], FE 합의 반영), `build_chart` 의
+  히스토그램은 하위/상위 1% 를 별도 칸으로 묶어 극단값이 그래프를 다 눌러버리는 문제를
+  줄였다(§7㊱[5]). **아직 안 정해진 것**: `build_map`(지도) 의 연속값 choropleth 범례는
+  이번엔 안 건드렸다 — bins(분위수 25/50/75%) 는 이미 있지만, 그 분위수 자체가 §7㉟ 표처럼
+  p95~p99 구간에서 왜곡되는 축(axis2·`aux_biz_growth`·`aux_emp_growth`, 전부 percent)은
+  지도 범례를 어떻게 보여줄지 여전히 FE 판단 필요.
 
 ## 9. 팀 공유 문서에서 고쳐야 할 것 (FE 지적, 내 오류)
 

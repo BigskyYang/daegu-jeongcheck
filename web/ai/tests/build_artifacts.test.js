@@ -38,7 +38,9 @@ test('build_chart/build_map: compute_axis 결과를 run 메모리로 넘기면 �
     { title: '분포', type: 'histogram', query: { axis_id: 'new_worker_share', histogram_bins: 5 } },
     { axisValues },
   )
-  assert.equal(chart.artifact.chart.data.length, 5)
+  // §5(2026-09-20): 가운데 5칸(p1~p99) + 하위 1%/상위 1% 두 칸(정의상 ~1%씩은 그 밖으로 나간다) = 7.
+  // 히스토그램 자체의 하위 1%/상위 1% 묶기 규칙은 build_chart_histogram.test.js 에서 별도로 고정한다.
+  assert.equal(chart.artifact.chart.data.length, 7)
 
   const map = buildMap({ title: '지도', layer: { type: 'axis', axis_id: 'new_worker_share' } }, { axisValues })
   assert.equal(map.artifact.layer.bins.length, 3)

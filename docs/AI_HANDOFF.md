@@ -330,7 +330,11 @@ type Artifact =
         | { type: "builtin"; id: "overview" | "type" | "axis1" | "axis3" | "axis4" | "rate" }
         | { type: "axis"; axis_id: string; bins: number[];                 // 서버가 분위수로 계산
             values: Record<string, number | null>;                         // grid_cd → 값 (분석 대상만)
-            format?: "percent" | "number" };                               // 범례 표시 형식
+            format?: "percent" | "number";                                 // 범례 표시 형식
+            unit?: string };                     // §4(2026-09-20, FE 합의) 선택 필드. 있으면 소수
+                                                  // 첫째 자리 + 이 단위로 표시(예: axis1 "배").
+                                                  // 대부분의 축엔 없다 — 그런 값엔 이 표시 규칙이
+                                                  // 안 맞기 때문(원/㎡ 등).
       notes: string[] }
   | { schema_version: "artifact.v1"; id: string; kind: "table"; title: string;
       columns: { key: string; label: string; unit?: string }[];
@@ -344,8 +348,15 @@ type Artifact =
       format?: "percent" | "number";       // §7 [D](2026-09-19): growth_rate=항상 percent,
                                             // difference=항상 number, ratio=분자·분모 필드의
                                             // data_catalog.json unit 이 같으면 percent·다르면
-                                            // number. 단위 정보가 없으면 이 필드 자체가 없다
-                                            // (web/ai/tools/axis_format.js).
+                                            // number(판정이 안 되면 number 로 대체, §7[D-2]).
+                                            // 기존 4축(axis1~4)은 이 규칙 대신 서버 고정값을
+                                            // 쓴다(web/ai/tools/axis_format.js).
+      unit?: string;                       // §4(2026-09-20, FE 합의) 선택 필드. 있으면 소수 첫째
+                                            // 자리 + 이 단위로 표시한다(예: axis1 "배" — 종사자
+                                            // 수가 거주인구의 몇 배인지). 대부분의 축엔 없다 —
+                                            // FE 표시 규칙(소수 첫째 자리)이 원/㎡ 같은 값엔 안
+                                            // 맞기 때문. map artifact 의 axis 레이어도 같은 값을
+                                            // 그대로 갖는다(위 참고).
       stats: { n: number; n_null: number; null_reasons: Record<string, number>;
                quantiles: { p10: number|null; p25: number|null; p50: number|null; p75: number|null; p90: number|null } };
       values: Record<string, number | null>;   // grid_cd → 값 (서버 계산)

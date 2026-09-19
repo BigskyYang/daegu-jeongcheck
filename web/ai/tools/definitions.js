@@ -33,7 +33,7 @@ import { getFieldCatalog, loadCatalog } from './get_field_catalog.js'
 import { getDataLimitations } from './get_data_limitations.js'
 import { aggregateGrids } from './aggregate_grids.js'
 import { computeAxis } from './compute_axis.js'
-import { resolveAxisFormat } from './axis_format.js'
+import { resolveAxisFormat, resolveAxisUnit } from './axis_format.js'
 import { resolveFormulaDisplay } from './axis_formula.js'
 import { buildChart } from './build_chart.js'
 import { buildMap } from './build_map.js'
@@ -381,7 +381,12 @@ export const TOOL_DEFINITIONS = {
   // dispatcher, web/ai/tools/validate_tool_input.js).
   build_chart: {
     name: 'build_chart',
-    description: '(execute 전용) 그래프 결과물을 만든다. plan 단계에서는 호출하지 않는다.',
+    description: '(execute 전용) 그래프 결과물을 만든다. plan 단계에서는 호출하지 않는다. ' +
+      '⚠️ type:"histogram" 은 x 를 반드시 {field:"label", label:...} 로 쓴다 — 서버가 하위 1%· ' +
+      '상위 1% 값을 별도 칸("하위 1% (N격자)")으로 묶어서 그 칸엔 bin_start/bin_end 가 없다(모든 ' +
+      '칸에 공통으로 있는 건 label 뿐). y 는 {field:"count", label:..., unit:"격자"} 를 쓴다. ' +
+      '결과의 below_p1_count/above_p99_count 가 0 이면 그 칸 자체가 없는 것이다 — 보고서에 이 ' +
+      '수를 언급하려면(예: "하위 1% N격자") 이 값을 그대로 쓴다(지어내지 않는다).',
     strict: false,
     input_schema: {
       type: 'object', additionalProperties: false, required: ['title', 'type', 'query', 'x', 'y', 'series'],
@@ -662,11 +667,15 @@ function executeToolInner(name, input, ctx, turnMeta, toolUseId) {
       const format = resolveAxisFormat(axisPlan, input, loadCatalog(), (reason) => {
         console.warn(`[jungcheck-ai] compute_axis: format 기계적 판정 불가(id=${input.id}) — number 로 대체. 사유: ${reason}`)
       })
+      // §4(2026-09-20, FE 합의): unit 은 선택 필드다 — 기존 축 중 axis1(수요 구조)에만
+      // "배"를 붙인다(axis_format.js 의 EXISTING_AXIS_UNITS). 새 축·다른 기존 축은 undefined —
+      // "다른 축은 unit 을 보내지 마"(FE 표시 규칙이 소수 첫째 자리라 원/㎡ 같은 값엔 안 맞다).
+      const unit = resolveAxisUnit(axisPlan)
       // axis artifact 뿐 아니라 ctx.axisValues 에도 같이 저장해야 한다 — build_map.js 가
-      // type:"axis" 레이어를 만들 때 이 축을 다시 찾아 layer.format 을 채우는데(§7 [C]), 예전엔
-      // values 만 저장해 format 이 항상 undefined 였다(2026-09-19 발견, live execute 2차
+      // type:"axis" 레이어를 만들 때 이 축을 다시 찾아 layer.format/unit 을 채우는데(§7 [C]),
+      // 예전엔 values 만 저장해 format 이 항상 undefined 였다(2026-09-19 발견, live execute 2차
       // 녹화엔 axis 타입 map 이 없어서 안 드러났던 잠재 버그 — docs/AI_PART_STATUS.md §7 [C] 참고).
-      ctx.axisValues?.set(input.id, { values: out.artifact.values, format })
+      ctx.axisValues?.set(input.id, { values: out.artifact.values, format, unit })
       // plan 단계 미리보기(§10.4 "plan 에서는 compute_axis 미리보기만 허용, artifact 는 안 만듦")
       // 는 ctx.emit 이 없다 — execute 실행 중일 때만 kind:"axis" artifact 를 조립해 낸다(§6
       // "compute_axis로 만든 축은 반드시 kind:axis artifact로 한 번 보내 정의·분포·결측을
@@ -694,6 +703,7 @@ function executeToolInner(name, input, ctx, turnMeta, toolUseId) {
           formula_display: formulaDisplay,
           null_rule: axisPlan?.null_rule ?? '입력 결측 또는 분모 0 이면 null',
           format,
+          ...(unit ? { unit } : {}),
           // §6 axis artifact 의 stats 는 {n, n_null, null_reasons, quantiles} 뿐이다 —
           // compute_axis 의 result 에 있는 axis_id 는 artifact 쪽 스키마엔 없다(artifact 자체의
           // 최상위 id 가 이미 축 id 다), 그대로 스프레드하면 안 된다.
