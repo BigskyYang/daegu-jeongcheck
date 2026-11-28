@@ -1,9 +1,11 @@
 import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import PlanDocument from './PlanDocument.jsx'
 import ChartView from './ChartView.jsx'
 import MapArtifactView from './MapArtifactView.jsx'
 import SaveAssetButton from './SaveAssetButton.jsx'
 import { mapIdForAxis, mapLayersOf } from './mapLayers.js'
+import { distinctDigits, formatAxisValue } from './axisValue.js'
 import { buildReportMarkdown, downloadText, tableToCsv } from '../../exporters.js'
 
 const TABLE_PREVIEW_ROWS = 100
@@ -14,7 +16,8 @@ function ReportView({ artifact }) {
       <h2>{artifact.title}</h2>
       {/* AI 가 쓴 마크다운. react-markdown 은 HTML 을 실행하지 않는다. */}
       <div className="markdown-body">
-        <ReactMarkdown>{artifact.markdown}</ReactMarkdown>
+        {/* remark-gfm: 보고서 핵심 표(| 구간 | 격자 수 |…)를 표로 렌더한다. */}
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>{artifact.markdown}</ReactMarkdown>
       </div>
       {artifact.facts?.length > 0 && (
         <section className="facts">
@@ -84,14 +87,10 @@ function TableView({ artifact, state, dispatch }) {
   )
 }
 
-const formatValue = (value, format) => {
-  if (value == null) return '값 없음'
-  return format === 'percent' ? `${Math.round(value * 1000) / 10}%` : value.toLocaleString('ko-KR', { maximumFractionDigits: 4 })
-}
-
 function AxisView({ artifact, artifacts, state, dispatch }) {
   const { stats } = artifact
-  const pct = (value) => formatValue(value, artifact.format)
+  const digits = distinctDigits(Object.values(stats?.quantiles ?? {}))
+  const pct = (value) => formatAxisValue(value, artifact, digits)
   const reasons = Object.entries(stats?.null_reasons ?? {})
   return (
     <article className="axis-view">

@@ -8,7 +8,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, unlinkSync, readdirSync } from 'node:fs'
+import { readFileSync, unlinkSync, readdirSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { executeTool } from '../tools/definitions.js'
 import { handlePlan } from '../routes/plan.js'
@@ -104,6 +104,8 @@ test('routes/plan.js: 모델이 정의 안 된 필드로 submit_plan 을 불러�
 // §7 A-1(AI_HANDOFF.md §11): 녹화 파일 최상위 stripped_fields 는 diagnostics(거부된 필드)와
 // 별개의 키이고, extraFieldSightings 가 없어도(=거부 없이 스트립만 있었어도) 나와야 한다.
 test('saveRecording: strippedFields 를 넘기면 녹화 파일 최상위 stripped_fields 로 저장된다(diagnostics 와 별개)', () => {
+  // 녹화 폴더는 .gitignore 대상이라 새로 받은 저장소에는 없다. saveRecording 도 같은 방식으로 만든다.
+  mkdirSync(RECORDINGS_DIR, { recursive: true })
   const before = new Set(readdirSync(RECORDINGS_DIR).filter((f) => f.startsWith('plan-')))
   saveRecording({
     phase: 'plan',

@@ -1,6 +1,7 @@
 # 정Check AI 연동 인계서 (FE ↔ AI 계약)
 
-작성일: 2026-09-15 · 작성: FE 담당 · 대상: AI 개발 담당(및 그가 쓰는 AI 코딩 도구)
+작성일: 2026-09-15 · 작성: FE 담당 · 대상: AI 개발 담당(및 그가 쓰는 AI 코딩 도구)  
+현재 상태(2026-09-19): 이 계약대로 live 서버가 `web/ai/`에 구현돼 있다. 이 문서가 FE↔AI 계약의 정본이며, 작업 경과는 `docs/AI_PART_STATUS.md`에 있다.
 
 > **AI 코딩 도구에게**: 이 문서는 통째로 컨텍스트에 넣는 용도로 썼다. §3(교체 구조), §4(SSE 계약), §5·§6(JSON 스키마), §7(도구), §9(도메인 규칙)이 **구현 시 반드시 지킬 계약**이다. 계약을 바꿔야 하면 코드보다 이 문서를 먼저 고치고 FE 담당에게 알린다. 모르는 값은 추정하지 말고 `확인 필요`로 둔다.
 
@@ -10,7 +11,7 @@
 
 - 별도 백엔드 없이 **Vite 개발 서버(Node) 안의 미들웨어**가 Claude API를 호출한다. `npm run dev` 하나로 화면 + AI가 같이 뜬다.
 - AI는 **판단·계획·설명**만 한다. 화면에 나오는 **숫자는 전부 도구(tool)가 실제 JSON에서 계산**한다.
-- AI의 진행은 **SSE 이벤트**로 흘려보낸다. FE는 지금 이 이벤트 형식으로 **가짜(mock) 이벤트**를 먼저 만들어 화면을 완성해 두고, AI 담당이 `live` 구현을 끝내면 **환경변수 하나로 갈아끼운다.**
+- AI의 진행은 **SSE 이벤트**로 흘려보낸다. FE는 같은 형식의 **mock 이벤트**로도 화면을 그리며, mock · replay · live 는 **환경변수 `VITE_AI_MODE` 하나로 바꾼다.**
 - 녹화용으로 실제 AI 실행 결과를 **녹화 파일로 저장 → 재생(replay)** 할 수 있어야 한다.
 
 ---
@@ -183,7 +184,7 @@ data: {"v":1,"run_id":"r_20260915_143012_ab12","seq":3,"t":1840,"type":"status",
 
 ## 5. Plan 스키마 (`plan.v1`)
 
-AI는 plan 단계 마지막에 **`submit_plan` 도구**로 이 객체를 제출한다. 이 도구만 `strict: false` 다(§7 예외). 서버는 **`web/ai/schema/plan.schema.json` 전체로 JSON Schema 검증(ajv)** 을 하고, 그 위에 스키마로 표현하기 어려운 의미 조건(`fit≠suitable` 이면 `data_request` 필수, `in_scope:false` 면 `out_of_scope` 비어 있지 않음, `status:"new"` 면 `spec` 필수 등)을 손으로 검사한다. 실패하면 모델에 오류를 돌려 재제출시키거나(최대 2회) `error(code:"validation")`를 보낸다.
+AI는 plan 단계 마지막에 **`submit_plan` 도구**로 이 객체를 제출한다. plan 단계 도구 중 이것만 `strict: false` 다(§7 예외). 서버는 **`web/ai/schema/plan.schema.json` 전체로 JSON Schema 검증(ajv)** 을 하고, 그 위에 스키마로 표현하기 어려운 의미 조건(`fit≠suitable` 이면 `data_request` 필수, `in_scope:false` 면 `out_of_scope` 비어 있지 않음, `status:"new"` 면 `spec` 필수 등)을 손으로 검사한다. 실패하면 모델에 오류를 돌려 재제출시키거나(최대 2회) `error(code:"validation")`를 보낸다.
 
 - 최상위 필드만 확인하는 검사로는 부족하다. `sources[]`·`substitute`·`axes[].spec`(§7 `AxisSpec`: `op` 허용값, `a/b.fields` 존재)·`out_of_scope[]`·`execution_steps[]`·`new_assets[]` 의 항목 형태까지 검증해야 한다. 여기서 놓친 오류는 execute 에서야 드러나며, 그때는 이미 사용자가 승인한 뒤다.
 - **예외(2026-09-19, FE 합의): `submit_plan` 입력(모델이 제출한 plan)에 한해, ajv 오류가 "전부" `additionalProperties`(정의 안 된 필드) 일 때만 서버가 그 필드들을 지우고 조용히 통과시킨다.** 다른 종류의 오류가 하나라도 섞이면 지금처럼 거부하고 재제출시킨다. 이 처리는 §10.4 "재제출 최대 2회" 횟수에 넣지 않는다(모델 쪽에서는 한 번에 통과한 것과 같다) — 형 변환·기본값 채우기는 하지 않고 지우기만 한다(ajv 의 전역 `removeAdditional` 옵션은 쓰지 않는다, 정의 안 된 필드에 한해 서버가 직접 경로를 찾아 지운다). 지운 내용(경로·값)은 **서버 콘솔 로그와 녹화 파일 최상위 `stripped_fields: [{path, value}]` 에만** 남는다 — SSE 이벤트·화면에는 절대 나가지 않는다(녹화의 `events` 는 여전히 SSE 로 보낸 것과 byte 단위로 같다, §11). **이 예외는 `submit_plan`(모델 출력)에만 적용된다** — execute 가 FE 로부터 받은 `plan` 을 재검증할 때(§4.1) 정의 안 된 필드가 있으면 지금처럼 그냥 거부한다(자동 정리 없음). 구현: `web/ai/tools/submit_plan.js`.
@@ -384,7 +385,7 @@ type SaveInfo = {
 
 ## 7. 도구 목록 (서버 실행, 전부 읽기 전용)
 
-모든 도구는 `strict: true`, `additionalProperties: false`. **예외: `submit_plan` 만 `strict: false`** — live 1차 실행(2026-09-16)에서 Plan 전체를 strict 로 걸면 API 가 `The compiled grammar is too large` 400 을 냈다(중첩 배열·객체·enum 이 제약 디코딩 문법 한계를 넘음). 대신 서버가 스키마 전체를 검증한다(§5, 정의 안 된 필드만 있는 경우의 자동 정리 예외 포함). 다른 도구를 strict 에서 빼려면 같은 근거(재현 기록)가 있어야 한다. 결과는 **짧은 JSON 문자열**로 돌려준다(행 전체를 모델에 넣지 말 것 — 요약·집계만).
+모든 도구는 `strict: true`, `additionalProperties: false`. **예외: `submit_plan` · `build_chart` · `build_map` · `build_table` 은 `strict: false`** — `submit_plan` 은 live 1차 실행(2026-09-16)에서 Plan 전체를 strict 로 걸면 API 가 `The compiled grammar is too large` 400 을 냈고(중첩 배열·객체·enum 이 제약 디코딩 문법 한계를 넘음), `build_*` 셋은 `query`/`layer` 가 합집합이라 `oneOf` 가 필요한데 strict 도구 스키마가 `oneOf` 를 지원하지 않는다(2026-09-19 `count_tokens` 로 재현, `AI_PART_STATUS.md` §7㉒). 이 넷은 서버가 ajv 로 입력 스키마 전체를 검증한다(`submit_plan` 은 §5, `build_*` 는 `validate_tool_input.js`). 다른 도구를 strict 에서 빼려면 같은 근거(재현 기록)가 있어야 한다. 결과는 **짧은 JSON 문자열**로 돌려준다(행 전체를 모델에 넣지 말 것 — 요약·집계만).
 
 | 이름 | 단계 | 입력 | 출력 요약 | status.label |
 |---|---|---|---|---|
@@ -660,7 +661,7 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 - **plan 단계의 계산은 "사용자가 선택하는 데 필요한 숫자"까지만 한다.** `compute_axis` 미리보기를 plan 에서 부를지는 여기서 갈린다.
   - 부른다: 대체 축을 쓸지 **사용자가 결정해야 할 때**. 값이 몇 격자에 있는지 모르면 결정할 수 없다 → `새 축 계산` status 로 보여준다(`plan.footfall.json` 의 `s3`).
   - 부르지 않는다: 실행 중 부수적으로 만들 축(보조 축 등)처럼 **사용자 선택과 무관할 때**. `plan.axes[]` 에 예고만 하고 계산은 execute 로 미룬다(`plan.representative.json`). plan 은 짧게 끝나는 편이 시연에 좋다.
-- 전체 시간 상한 초과 시 `error(code:"upstream", retryable:true)`. **plan = 360초**(live 실측 47~165초 + 도구 호출 7개로 늘어난 재제출 시나리오에서 240초로는 부족함을 확인해 상향 — `routes/plan.js` `PLAN_TIME_LIMIT_MS`). execute 는 4단계 실측 후 정한다.
+- 전체 시간 상한 초과 시 `error(code:"upstream", retryable:true)`. **plan = 360초**(live 실측 47~165초 + 도구 호출 7개로 늘어난 재제출 시나리오에서 240초로는 부족함을 확인해 상향 — `routes/plan.js` `PLAN_TIME_LIMIT_MS`). **execute = 600초** (`routes/execute.js` `EXECUTE_TIME_LIMIT_MS`).
   - 상한은 **경과 시간 기준으로 진행 중인 턴까지 중단**한다(턴 시작 전에만 확인하면 이미 시작된 긴 턴을 못 막는다 — 실측 127초 턴). 중단돼도 그때까지 보낸 `status` 는 화면에 남는다.
   - 시연은 replay 로 하므로 live 의 대기 시간은 시연에 영향이 없다. 다만 녹화용 실행이 상한에 걸리면 다시 돌려야 한다.
 
@@ -706,20 +707,22 @@ export async function runAgent({ apiKey, system, tools, messages, executeTool, e
 
 ---
 
-## 13. 진행 순서 제안 (AI 담당)
+## 13. 구현 위치
 
-1. `web/ai/knowledge/data_catalog.json`, `limitations.json` 작성 → FE 담당 검토
-2. 도구 구현 + 단위 테스트(§8.2 고정 수치로 검증)
-3. `/api/ai/plan` 스트리밍 + `submit_plan` 검증 → 인수 테스트 1·2·3
-4. `/api/ai/execute` + artifact 조립 → 인수 테스트 1 전 과정
-5. 녹화 기능 → 대표 질문 녹화본을 `public/ai-recordings/`에 제공
-6. 나머지 인수 테스트, 프롬프트 다듬기
+| 계약 | 구현 |
+|---|---|
+| 데이터 사전·한계 (§8) | `web/ai/knowledge/data_catalog.json` · `limitations.json` |
+| 도구 (§7) | `web/ai/tools/*.js` — 테스트 `web/ai/tests/` (`npm run test:ai`) |
+| `/api/ai/plan` · `/api/ai/execute` (§4) | `web/ai/routes/plan.js` · `execute.js`, 등록은 `web/ai/vitePlugin.js` |
+| 시스템 프롬프트·에이전트 루프 (§9·§10) | `web/ai/agent/systemPrompt.js` · `loop.js` |
+| 녹화 (§11) | `web/ai/recordings/` (저장소 미포함, `.gitignore`) |
+| FE 어댑터 (§3) | `web/src/ai/client.js` · mock 픽스처 `web/src/ai/fixtures/` |
 
-FE 담당은 1~2와 병행해 mock 이벤트로 화면을 완성해 둔다. **계약 변경은 이 문서 PR로 먼저 합의한다.**
+계약 변경은 이 문서를 먼저 고친다.
 
-## 14. 미결정 사항
+## 14. 현재 정해진 운영 값
 
-- 후속 질문(다중 턴) 지원 여부 — 1차 미지원
-- FE 차트 라이브러리 선택 — artifact 스키마는 라이브러리 중립
-- 실행 시간 상한 — plan 360초 확정(§10.4). **execute 는 4단계 실측 후 정함**
-- 비용 한도 — 미정. 참고 실측: system+tools 프리픽스 12,707 토큰이 매 턴 캐시 재사용(테스트 1 input 65,896 중 63,535 캐시 읽기)
+- 후속 질문(다중 턴) — 지원하지 않는다.
+- 차트 — FE 는 Recharts 로 그린다. artifact 스키마는 라이브러리 중립이다.
+- 실행 시간 상한 — plan 360초 · execute 600초 (§10.4).
+- 비용 한도 — 정하지 않았다. 참고 실측: system+tools 프리픽스 12,707 토큰이 매 턴 캐시 재사용(테스트 1 input 65,896 중 63,535 캐시 읽기)

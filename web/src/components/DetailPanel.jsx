@@ -19,16 +19,16 @@ function fmt(v) {
 export default function DetailPanel({ sel, meta, metricsLoading }) {
   if (!sel || !sel.t) {
     return (
-      <section className="panel muted">격자를 클릭하면 grid_cd · 유형 · 4축 · 행정동이 표시됩니다.</section>
+      <section className="panel muted">격자를 누르면 격자 코드 · 행정동 · 유형 · 네 축의 값이 표시됩니다.</section>
     )
   }
 
   const { t, a, m } = sel
   const def = meta.axis_definitions ?? {}
   const classRows = [
-    ['축1', 'axis1'],
-    ['축3', 'axis3'],
-    ['축4', 'axis4'],
+    ['1 수요 구조', 'axis1'],
+    ['3 경쟁 압력', 'axis3'],
+    ['4 고정비 부담', 'axis4'],
   ]
 
   return (
@@ -48,11 +48,11 @@ export default function DetailPanel({ sel, meta, metricsLoading }) {
         </b>
       </div>
       <div className="kv">
-        <span>tier</span>
+        <span>압박 등급</span>
         <b>{a?.tier ?? <NA title="정책 비적용 (대구 밖)" />}</b>
       </div>
       <div className="kv">
-        <span>캐시백률 rate_c</span>
+        <span>추가 캐시백 (정책 C)</span>
         <b>
           {a?.rate_c == null ? (
             <NA title="정책 비적용" />
@@ -79,7 +79,7 @@ export default function DetailPanel({ sel, meta, metricsLoading }) {
             </tr>
           ))}
           <tr>
-            <td title={def.axis2}>축2</td>
+            <td title={def.axis2}>2 개·폐업 흐름</td>
             <td>{fmt(t.axis2_value)}</td>
             <td>
               {t.axis2_value == null ? (
@@ -87,7 +87,9 @@ export default function DetailPanel({ sel, meta, metricsLoading }) {
                   미관측
                 </span>
               ) : (
-                <>순위 {t.axis2_rank_in_type ?? <NA />}</>
+                <span title="같은 유형 안에서 최근 3년 순증률 순위 (1위 = 순증률 최고)">
+                  유형 내 {t.axis2_rank_in_type ?? <NA />}위 <small>(1위 = 순증 최고)</small>
+                </span>
               )}
             </td>
           </tr>
@@ -95,14 +97,14 @@ export default function DetailPanel({ sel, meta, metricsLoading }) {
       </table>
 
       <h3>
-        격자 지표 <span className="hint">metrics.json · 클릭 시 지연 로딩</span>
+        격자 지표 <span className="hint">SGIS 2024 · 상가정보 · 음식점 인허가</span>
       </h3>
       {!m && metricsLoading && <p className="muted">불러오는 중…</p>}
       {m && (
         <table className="tbl">
           <tbody>
             <tr>
-              <td>인구 2024</td>
+              <td>거주인구 2024</td>
               <td>{fmt(m.pop_2024)}</td>
             </tr>
             <tr>
@@ -118,15 +120,15 @@ export default function DetailPanel({ sel, meta, metricsLoading }) {
               <td>{fmt(m.store_cnt)}</td>
             </tr>
             <tr>
-              <td>개업 3y</td>
+              <td>최근 3년 음식점 개업</td>
               <td>{fmt(m.permit_open_3y)}</td>
             </tr>
             <tr>
-              <td>폐업 3y</td>
+              <td>최근 3년 음식점 폐업</td>
               <td>{fmt(m.permit_closed_3y)}</td>
             </tr>
             <tr>
-              <td>업력 중앙값(년)</td>
+              <td>음식점 업력 중앙값(년)</td>
               <td>{fmt(m.permit_age_median)}</td>
             </tr>
           </tbody>

@@ -9,9 +9,9 @@
 ## 프로젝트 목표
 
 SGIS 격자 통계를 기반 단위로 하는 **마스터 테이블**을 구축하고, 거기서
-1. **상권 유형화 (4축)**
-2. **우선순위 스코어**
-를 산출하여, React 프론트엔드로 넘길 **JSON**을 생성한다.
+1. **상권 유형화 (4축 · 8유형)**
+2. **대구로페이 추가 캐시백 배분 (0 / 3 / 5 %p)**
+를 산출하여, React 프론트엔드(정Check)로 넘길 **JSON**을 생성한다. 연속 점수·가중합은 만들지 않는다.
 
 ## 기반 단위
 
@@ -40,7 +40,7 @@ SGIS 격자 통계를 기반 단위로 하는 **마스터 테이블**을 구축�
 - 500m CSV `item_identifier` 는 총괄 5종만: `to_in_001`(총인구)·`to_in_007`(남)·`to_in_008`(여)·`to_fa_010`(총사업체수)·`to_em_020`(총종사자수). 연령·산업분류 세부는 1km에만.
 - **⚠️ 격자 통계값의 0은 "실제 0"과 "마스킹된 소규모값"이 섞여 있어 구분 불가** (C-15). SGIS는 작은 값(인구<5, 사업체·종사자<3)을 0 또는 5(3)로 확률 대체하고 ±7(±4) 노이즈를 섞는다(iLBA). 실측상 인구값에 1~4가 아예 없음. → 절대 카운트 신뢰 금지, 구간화·스무딩·POI 보정으로 흡수. `docs/SGIS_CODEBOOK.md` §2.
 - 한글 CSV 인코딩: 격자통계·SGIS·대규모점포·도시철도역 = **cp949**. 버스정류소 = **utf-8-sig**.
-- **좌표계 (전부 선언대로 검증됨, `docs/GEOMETRY_REPORT.md` §4)**: 격자·행정경계 **5179** / 대구 건물·공시지가 **5186** / 대형마트 geometry **5187**(속성 x,y는 4326) / 버스정류소 **4326** / 대규모점포 **5174**. 마스터는 5179로 재투영.
+- **좌표계 (전부 선언대로 검증됨, `docs/CRS_REVALIDATION.md`)**: 격자·행정경계 **5179** / 대구 건물·공시지가 **5186** / 대형마트 geometry **5187**(속성 x,y는 4326) / 버스정류소 **4326** / 대규모점포 **5174**. 마스터는 5179로 재투영.
 - **`9023년_*` 8개 = `2023` 파일명 오타로 확정.** 마스터에는 `2023년_*` 사용, `9023년_*` **제외** (C-1).
 - **500m 격자에 가구·주택 통계 없음** (인구·사업체·종사자만). 가구·주택은 1km에만.
 - **상권 경계 폴리곤 없음.** 상권은 500m 격자 통계 + POI로 파생 (C-13).
@@ -57,8 +57,9 @@ SGIS 격자 통계를 기반 단위로 하는 **마스터 테이블**을 구축�
 
 ## 환경
 
-- Python 3.14 / pandas 3.0.5 / geopandas 1.1.4 / shapely 2.1.2 / pyogrio 0.13.0 / openpyxl 3.1.5
-- 미설치: `pyarrow`(Parquet), `xlrd`(.xls), `pypdf`/poppler(PDF), hwp5(.hwp). 필요 시 설치 제안 후 진행.
+- Python 3.14 / pandas 3.0.5 / geopandas 1.1.4 / shapely 2.1.2 / pyogrio 0.13.0 / pyarrow 25.0.1 / openpyxl 3.1.5
+- 미설치: `xlrd`(.xls), `pypdf`/poppler(PDF), hwp5(.hwp). 필요 시 설치 제안 후 진행.
+- 웹: Node + `web/` (`npm install` → `npm run dev`). AI 서버는 `web/ai/` (Vite dev 플러그인).
 - 콘솔이 cp949라 한글 stdout이 깨짐 → 스크립트 결과는 UTF-8 파일로 출력하고 읽는다 (`PYTHONIOENCODING=utf-8` 도 가능).
 
 ## 진행 상황
@@ -70,14 +71,15 @@ SGIS 격자 통계를 기반 단위로 하는 **마스터 테이블**을 구축�
 - [x] POI/공간데이터 CRS 검증 — 전부 선언대로 정상
 - [x] 통계 CSV long→wide 병합 → `data_processed/master.parquet` (`docs/MASTER_TABLE.md`)
 - [x] 점 데이터 조인 (상가정보 118,357 · 일반음식점 인허가 97,096) — C-15 해소
-- [x] CRS 재검증 (세션 ② 프레임 무효 확인·정정, `docs/CRS_REVALIDATION.md`)
+- [x] CRS 재검증 (1차 검증 프레임 무효 확인·정정, `docs/CRS_REVALIDATION.md`)
 - [x] **`analysis_target` 기준 확정 = `in_daegu & store_cnt >= 10` (833격자)**
 - [x] **상권 유형화 8유형** (Axis 1·3·4 2분할) + Axis 2 유형 내 정렬 →
       `data_processed/typology.parquet`, `docs/TYPOLOGY.md`
-- [ ] 도시철도역 94 + 대규모점포 61 주소 지오코딩
 - [x] **예산 → 격자별 캐시백 배분** (`data_processed/allocation.parquet`, `docs/ALLOCATION.md`)
-- [ ] 우선순위 **스코어·가중합** (배분은 유형+Axis 2 순위로 직접 했다. 연속 스코어는 **미착수**)
-- [ ] React용 JSON 생성
+- [x] React용 JSON 생성 (`scripts/export_web_data.py` → `web/public/data/`, `docs/WEB_DATA.md`)
+- [x] 정Check 시연 화면 + AI 서버 (`web/`, `docs/DEMO_UX_SPEC.md`, `docs/AI_HANDOFF.md`)
+- [ ] 도시철도역 94 + 대규모점포 61 주소 지오코딩 — 미실시. 현재 산출물은 이 좌표를 쓰지 않는다
+- 연속 우선순위 스코어·가중합은 만들지 않는다 (배분은 유형 + Axis 2 순위로 직접 한다)
 
 ### 유형화 확정 사항 (`docs/TYPOLOGY.md`)
 

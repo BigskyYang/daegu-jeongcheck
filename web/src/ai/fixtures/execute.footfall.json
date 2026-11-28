@@ -69,7 +69,7 @@
      },
      "population": "analysis_target"
     },
-    "formula_display": "emp_2024 / (pop_2024 + emp_2024)",
+    "formula_display": "2024년 종사자 수 ÷ (2024년 거주인구 + 2024년 종사자 수)",
     "null_rule": "인구·종사자 중 하나라도 값이 없거나 합이 0이면 값 없음",
     "format": "percent",
     "stats": {

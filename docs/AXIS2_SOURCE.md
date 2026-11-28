@@ -1,6 +1,6 @@
 # AXIS2_SOURCE.md
 
-전환 단계(Axis 2) 재료 — 일반음식점 인허가 기반 격자 집계
+개·폐업 흐름(Axis 2, 초기 명칭 "전환 단계") 재료 — 일반음식점 인허가 기반 격자 집계
 작성일: 2026-09-08 / 계산: `scripts/point_data_diag.py` · `scripts/build_master.py`
 산출: `data_processed/master.parquet` (permit_* 컬럼) · `data_processed/permit_yearly.parquet`
 원자료 수치: `data_processed/point_data_diag.md`
@@ -272,7 +272,7 @@ PYTHONIOENCODING=utf-8 python scripts/point_data_diag.py    # 이 문서의 수�
 # 부록 A. 진단 세션 추가 (2026-09-09) — C-20 / C-21 재점검
 
 > 진단·검증 전용. `master.parquet` 미수정. 지오코딩 없음. 판단·권고 없음 — 수치만.
-> 계산: 세션 스크래치패드 `axis2_diag.py`. 기준일 REF = 2026-09-07.
+> 계산: 진단용 일회성 스크립트 `axis2_diag.py` (저장소 미포함). 기준일 REF = 2026-09-07.
 > 원자료 97,096행 · 좌표결측 3,975 (4.09%) · 영업/정상 29,399 · 폐업 67,697 · 기타 0.
 
 ## A.1 좌표 결측 편향이 최근 창에서도 유지되는가 (C-20)

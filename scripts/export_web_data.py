@@ -111,7 +111,6 @@ def main() -> None:
     allocation = pd.read_parquet(INPUT / "allocation.parquet")
     typology_report = read_json(INPUT / "typology_report.json")
     allocation_report = read_json(INPUT / "allocation_report.json")
-    manifest = read_json(ROOT / "ledger" / "data" / "policy-c-manifest.json")
     assert_grid_contract(master, typology, allocation)
 
     type_catalog = {
@@ -215,18 +214,7 @@ def main() -> None:
             "Axis 2 미관측은 analysis_target 전체 833격자에서는 84개이며, type_id가 있는 유형 확정 target 828격자에서는 82개다. 나머지 2개는 유형 미확정 target이다.",
             "임계값 민감도는 sensitivity에 있는 시나리오만 의미하며, 기준값의 정답성을 보장하지 않는다.",
             "군위군 인구감소지역 지정 여부는 별도 확인이 필요하다.",
-            "원장은 매니페스트 루트·증명만 검증하며, 원천 데이터의 사실성 자체를 보증하지 않는다.",
         ],
-        "ledger_manifest": {
-            "policy_version_id": manifest["policy_version_id"],
-            "merkle_root": manifest["merkle_root"],
-            "manifest_hash": manifest["manifest_hash"],
-            "leaf_count": manifest["leaf_count"],
-            "rate_distribution_bps": manifest["rate_distribution_bps"],
-            "total_budget_won": manifest["total_budget_won"],
-            "unallocated_reserve_won": manifest["unallocated_reserve_won"],
-        },
-        "fastapi": {"base_url": "클라이언트 환경설정으로 주입; 정적 JSON은 API 주소에 의존하지 않는다."},
     })
 
 

@@ -12,7 +12,7 @@ export function mapLayersOf(artifacts) {
         id: `axismap:${axis.id}`,
         kind: 'map',
         title: axis.title,
-        layer: { type: 'axis', axis_id: axis.spec?.id, bins, values: axis.values, format: axis.format },
+        layer: { type: 'axis', axis_id: axis.spec?.id, bins, values: axis.values, format: axis.format, unit: axis.unit },
         notes: ['구간 경계 = 분석 대상 격자의 25·50·75% 분위수', ...(axis.notes ?? [])],
       }
     })

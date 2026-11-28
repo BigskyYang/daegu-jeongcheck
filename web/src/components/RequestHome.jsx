@@ -47,7 +47,6 @@ export default function RequestHome({ state, dispatch }) {
     <main className="request-home">
       <section className="request-home-content" aria-label="정Check 정책 질문">
         <h1 className="request-title">
-          상권{' '}
           {/* 시연용 숨은 트리거: '정책'을 누르면 대표 질문이 입력된다. 버튼처럼 보이지 않게 둔다. */}
           <span
             className="demo-query-trigger"
@@ -55,7 +54,7 @@ export default function RequestHome({ state, dispatch }) {
           >
             정책
           </span>
-          , <b>AI</b>로 검색하세요.
+          을 <b>AI</b> 데이터 분석으로 검토하세요.
         </h1>
         <RequestPanel state={state} dispatch={dispatch} />
         {/* 앱 기능 안내. 같은 목록을 두 번 이어 붙여 왼쪽으로 끊김 없이 흐르게 한다. */}

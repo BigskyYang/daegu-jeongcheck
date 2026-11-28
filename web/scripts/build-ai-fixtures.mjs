@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { resolveFormulaDisplay } from '../ai/tools/axis_formula.js'
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = join(WEB, 'public', 'data')
@@ -18,6 +19,9 @@ const typology = read('typology.json').records
 const allocation = new Map(read('allocation.json').records.map((r) => [r.grid_cd, r]))
 const metrics = new Map(read('metrics.json').records.map((r) => [r.grid_cd, r]))
 const raw = read('raw_inventory.json')
+// 축 수식(formula_display)은 live 서버와 같은 함수·같은 필드 라벨 사전으로 만든다 (docs/AI_HANDOFF.md).
+const catalog = JSON.parse(readFileSync(join(WEB, 'ai', 'knowledge', 'data_catalog.json'), 'utf-8'))
+const formulaOf = (entry) => resolveFormulaDisplay(entry, catalog)
 
 const REPRESENTATIVE_QUESTION =
   '대구로페이 추가 캐시백을 상권별로 차등 지원하려고 해. 우선 검토할 지역을 보여줘.'
@@ -103,27 +107,28 @@ const medianWhere = (values, rows) => round4(quantile(rows.map((t) => values[t.g
 const SUPPORT_AXIS_DEFS = [
   {
     spec: { id: 'new_closure_pressure', name: '음식점 폐업 압력', op: 'ratio', a: { fields: ['permit_closed_3y'] }, b: { fields: ['permit_open_cnt'] }, population: 'analysis_target' },
-    formula_display: 'permit_closed_3y / permit_open_cnt',
     null_rule: '현재 영업중 음식점이 0이면 값 없음',
     description: '최근 3년 폐업 건수 ÷ 현재 영업중 음식점 수 (일반음식점 인허가)',
     notes: ['최근 3년 폐업 건수 ÷ 현재 영업중 음식점 수', '음식점 인허가 기준 — 소매·서비스 업종 미포함', '최근 3년 창이라 폐업 좌표 결측 편향이 작음 (C-20)'],
   },
   {
     spec: { id: 'new_biz_growth_2020_2024', name: '사업체 증가율 (2020→2024)', op: 'growth_rate', a: { fields: ['biz_2024'] }, b: { fields: ['biz_2020'] }, population: 'analysis_target' },
-    formula_display: '(biz_2024 − biz_2020) / biz_2020',
     null_rule: '2020·2024 중 값이 없거나 2020년이 0이면 값 없음',
     description: 'SGIS 총사업체수 2020→2024 변화율. 2019→2020 계단(C-18)을 피해 2020년 시작',
     notes: ['2019→2020 계단식 증가(C-18)를 피하려고 2020년을 시작점으로 함', '작은 값은 마스킹·노이즈가 섞임 (C-15)'],
   },
   {
     spec: { id: 'new_pop_change_2018_2024', name: '인구 변화율 (2018→2024)', op: 'growth_rate', a: { fields: ['pop_2024'] }, b: { fields: ['pop_2018'] }, population: 'analysis_target' },
-    formula_display: '(pop_2024 − pop_2018) / pop_2018',
     null_rule: '2018·2024 중 값이 없거나 2018년이 0이면 값 없음',
     description: 'SGIS 총인구 2018→2024 변화율',
     notes: ['작은 값은 마스킹·노이즈가 섞임 (C-15)', '구간 경계는 분위수라 0%(변화 없음)와 일치하지 않을 수 있음'],
   },
 ]
-const supportAxes = SUPPORT_AXIS_DEFS.map((def) => ({ ...def, ...computeAxis(def.spec) }))
+const supportAxes = SUPPORT_AXIS_DEFS.map((def) => ({
+  ...def,
+  formula_display: formulaOf({ id: def.spec.id, status: 'new', spec: def.spec }),
+  ...computeAxis(def.spec),
+}))
 
 const supportAxisArtifact = (axis) => artifact({
   id: `axis_${axis.spec.id}`, kind: 'axis', title: axis.spec.name,
@@ -343,10 +348,10 @@ function writeFixture(name, scenario, phase, query, events) {
       },
     ],
     axes: [
-      { id: 'axis3', name: '경쟁 압력', status: 'existing', role: 'priority_tier', formula_display: meta.axis_definitions?.axis3 ?? '확인 필요', null_rule: '인구·종사자 합이 없으면 값 없음' },
-      { id: 'axis4', name: '고정비 부담', status: 'existing', role: 'priority_tier', formula_display: meta.axis_definitions?.axis4 ?? '확인 필요', null_rule: '격자 안 필지가 없으면 값 없음' },
-      { id: 'axis2', name: '개·폐업 흐름', status: 'existing', role: 'within_type_sort', formula_display: meta.axis_definitions?.axis2 ?? '확인 필요', null_rule: '최근 3년 개폐업 0건 또는 음식 점포 0이면 값 없음' },
-      { id: 'axis1', name: '수요 구조', status: 'existing', role: 'typology', formula_display: meta.axis_definitions?.axis1 ?? '확인 필요', null_rule: '인구가 없으면 값 없음' },
+      { id: 'axis3', name: '경쟁 압력', status: 'existing', role: 'priority_tier', formula_display: formulaOf({ id: 'axis3', status: 'existing' }), null_rule: '인구·종사자 합이 없으면 값 없음' },
+      { id: 'axis4', name: '고정비 부담', status: 'existing', role: 'priority_tier', formula_display: formulaOf({ id: 'axis4', status: 'existing' }), null_rule: '격자 안 필지가 없으면 값 없음' },
+      { id: 'axis2', name: '개·폐업 흐름', status: 'existing', role: 'within_type_sort', formula_display: formulaOf({ id: 'axis2', status: 'existing' }), null_rule: '최근 3년 개폐업 0건 또는 음식 점포 0이면 값 없음' },
+      { id: 'axis1', name: '수요 구조', status: 'existing', role: 'typology', formula_display: formulaOf({ id: 'axis1', status: 'existing' }), null_rule: '인구가 없으면 값 없음' },
       ...supportAxes.map((axis) => ({
         id: axis.spec.id, name: axis.spec.name, status: 'new', role: 'descriptive',
         formula_display: axis.formula_display, spec: axis.spec, null_rule: axis.null_rule,
@@ -368,7 +373,7 @@ function writeFixture(name, scenario, phase, query, events) {
     execution_steps: [
       { id: 'e1', label: '데이터 범위 확인' },
       { id: 'e2', label: '결측값 검토' },
-      { id: 'e3', label: '우선순위 등급 집계' },
+      { id: 'e3', label: '압박 등급 집계' },
       { id: 'e4', label: '그래프 생성' },
       { id: 'e5', label: '지도 레이어 준비' },
       { id: 'e6', label: '후보 목록 생성' },
@@ -427,7 +432,7 @@ const typeOrder = [...new Set(targets.map(typeLabel))].sort((a, b) =>
     `분석 대상 ${fmt(nTarget)}격자 · 유형 확정 ${fmt(nClassified)}격자`)
   r.step(1200, 2100, 'e2', '결측값 검토', 'get_field_catalog', 'warn',
     `개·폐업 흐름 값 없음 ${fmt(nAxis2Null)}격자 — 0으로 채우지 않음`)
-  r.step(2200, 3300, 'e3', '우선순위 등급 집계', 'aggregate_grids', 'done',
+  r.step(2200, 3300, 'e3', '압박 등급 집계', 'aggregate_grids', 'done',
     `+5%p ${fmt(n5)} · +3%p ${fmt(n3)} · 0%p ${fmt(n0)}격자`)
   r.push(3350, 'artifact', {
     artifact: artifact({
@@ -529,7 +534,7 @@ const typeOrder = [...new Set(targets.map(typeLabel))].sort((a, b) =>
     `분석 대상 ${fmt(nTarget)}격자 · 유형 확정 ${fmt(nClassified)}격자`)
   r.step(1200, 2000, 'e2', '결측값 검토', 'get_field_catalog', 'warn',
     `개·폐업 흐름 값 없음 ${fmt(nAxis2Null)}격자 — 0으로 채우지 않음`)
-  r.step(2100, 3000, 'e3', '우선순위 등급 집계', 'aggregate_grids', 'warn',
+  r.step(2100, 3000, 'e3', '압박 등급 집계', 'aggregate_grids', 'warn',
     `결제 대리지표 제외 → 예산 배분 생략 · 압박 2요인 ${fmt(t2)}격자`)
   const TIER_LABEL = { 2: '압박 2요인', 1: '압박 1요인', 0: '압박 없음' }
   r.push(3050, 'artifact', {
@@ -724,7 +729,7 @@ const WORKER_AXIS_SAVE = {
     axes: [
       {
         id: WORKER_AXIS_SPEC.id, name: WORKER_AXIS_SPEC.name, status: 'new', role: 'descriptive',
-        formula_display: 'emp_2024 / (pop_2024 + emp_2024)', spec: WORKER_AXIS_SPEC,
+        formula_display: formulaOf({ id: WORKER_AXIS_SPEC.id, status: 'new', spec: WORKER_AXIS_SPEC }), spec: WORKER_AXIS_SPEC,
         null_rule: '인구·종사자 중 하나라도 값이 없거나 합이 0이면 값 없음',
       },
     ],
@@ -762,7 +767,7 @@ const WORKER_AXIS_SAVE = {
     artifact: artifact({
       id: 'axis_worker_share', kind: 'axis', title: '근무 인구 비중 (새 축)',
       spec: WORKER_AXIS_SPEC,
-      formula_display: 'emp_2024 / (pop_2024 + emp_2024)',
+      formula_display: formulaOf({ id: WORKER_AXIS_SPEC.id, status: 'new', spec: WORKER_AXIS_SPEC }),
       null_rule: '인구·종사자 중 하나라도 값이 없거나 합이 0이면 값 없음',
       format: 'percent',
       stats: shareStats,

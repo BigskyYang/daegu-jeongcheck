@@ -44,7 +44,6 @@ class WebExportTest(unittest.TestCase):
         cls.grids = json.loads((DATA / "grids.geojson").read_text(encoding="utf-8"))
         cls.typology_report = json.loads((ROOT / "data_processed" / "typology_report.json").read_text(encoding="utf-8"))
         cls.allocation_report = json.loads((ROOT / "data_processed" / "allocation_report.json").read_text(encoding="utf-8"))
-        cls.manifest = json.loads((ROOT / "ledger" / "data" / "policy-c-manifest.json").read_text(encoding="utf-8"))
 
     def test_strict_json_and_repeatability(self) -> None:
         self.assertEqual(self.first_hashes, self.second_hashes)
@@ -103,11 +102,6 @@ class WebExportTest(unittest.TestCase):
             if not row["in_daegu"]:
                 for field in ("rate_a", "rate_b", "rate_c", "budget_a_krw", "budget_b_krw", "budget_c_krw"):
                     self.assertIsNone(row[field])
-
-    def test_manifest_summary(self) -> None:
-        ledger = self.payloads["meta.json"]["ledger_manifest"]
-        for key in ("policy_version_id", "merkle_root", "manifest_hash", "leaf_count", "rate_distribution_bps", "total_budget_won", "unallocated_reserve_won"):
-            self.assertEqual(ledger[key], self.manifest[key])
 
 
 if __name__ == "__main__":

@@ -1138,6 +1138,11 @@ summary .tree-name {
   padding: 0;
 }
 
+.legend-footnote {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
 .legend li {
   display: flex;
   align-items: center;
@@ -2519,6 +2524,33 @@ summary .tree-name {
 
 .markdown-body strong {
   color: var(--primary-dark);
+}
+
+/* 보고서 마크다운 표 (remark-gfm). 계획서 .doc-table 과 같은 모양, 좁은 화면에서는 가로 스크롤. */
+.markdown-body table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 12px 0 16px;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #edf1ee;
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown-body th {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .facts {

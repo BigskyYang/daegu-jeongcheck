@@ -1,0 +1,8 @@
+# 데이터 파이프라인(scripts/)·테스트(tests/) 실행용. 웹 시연(web/)에는 필요 없다.
+# 검증 환경: Python 3.14 / pandas 3.0.5 / numpy 2.5.2 / geopandas 1.1.4 / shapely 2.1.2 / pyogrio 0.13.0 / pyarrow 25.0.1
+pandas>=3.0
+numpy>=2.0
+geopandas>=1.1
+shapely>=2.1
+pyogrio>=0.13
+pyarrow>=25.0
