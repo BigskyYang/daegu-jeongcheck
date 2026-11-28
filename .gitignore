@@ -228,3 +228,18 @@ __marimo__/
 
 # Node
 node_modules/
+
+# Solidity/Hardhat generated files and local secrets
+/ledger/node_modules/
+/ledger/artifacts/
+/ledger/cache/
+/ledger/coverage/
+/ledger/typechain-types/
+/ledger/.env
+/ledger/data/local-deployment.json
+
+# FastAPI local environment and secrets
+/backend/.venv/
+/backend/.env
+/backend/.pytest_cache/
+/backend/**/__pycache__/
