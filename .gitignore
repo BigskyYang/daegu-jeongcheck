@@ -220,11 +220,8 @@ __marimo__/
 # 원본 데이터 (읽기 전용, 미커밋). web/public/data/ 는 영향 없도록 루트 슬래시.
 /data/
 
-# 중간산출물 (원본 아님, 스크립트로 재생성 가능). 디렉터리가 아니라 내용물을 무시해야
-# 아래 negation 이 동작한다 (부모 디렉터리 제외 시 개별 파일 재포함 불가).
-/data_processed/*
-# 단, ordinance_rules.json 은 조례 원문 대조로 만든 수작업 자산이므로 추적한다.
-!/data_processed/ordinance_rules.json
+# 중간산출물 (원본 아님, 스크립트로 재생성 가능).
+/data_processed/
 
 # Node
 node_modules/
@@ -243,3 +240,13 @@ node_modules/
 
 # Claude 데스크톱 앱 로컬 설정 (launch.json 등)
 /.claude/
+
+# 격자 단위 파생 데이터 — 원천 자료(SGIS 격자통계 등)의 재배포 조건을 확인하지 못해 공개 저장소에 올리지 않는다.
+# scripts/export_web_data.py 로 로컬에서 다시 만든다. 자세한 내용은 web/public/data/README.md.
+/web/public/data/grids.geojson
+/web/public/data/typology.json
+/web/public/data/metrics.json
+/web/public/data/allocation.json
+# 위 데이터로 만든 mock 픽스처(격자별 값 포함) — web/scripts/build-ai-fixtures.mjs 로 다시 만든다.
+/web/src/ai/fixtures/execute.representative.json
+/web/src/ai/fixtures/execute.representative.no-payment.json
