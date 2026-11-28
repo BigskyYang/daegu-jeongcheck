@@ -216,3 +216,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 원본 데이터 (읽기 전용, 미커밋). web/public/data/ 는 영향 없도록 루트 슬래시.
+/data/
+
+# 중간산출물 (원본 아님, 스크립트로 재생성 가능). 디렉터리가 아니라 내용물을 무시해야
+# 아래 negation 이 동작한다 (부모 디렉터리 제외 시 개별 파일 재포함 불가).
+/data_processed/*
+# 단, ordinance_rules.json 은 조례 원문 대조로 만든 수작업 자산이므로 추적한다.
+!/data_processed/ordinance_rules.json
+
+# Node
+node_modules/
