@@ -173,7 +173,7 @@ npm run test:ai    # AI 서버 테스트 (node --test). 로컬 녹화 원본이 
 원본 데이터는 공유 드라이브에서 받아 `data/`에 둔다. 파일 목록과 인코딩·좌표계는 `docs/DATA_INVENTORY.md` 참고.
 
 ```bash
-pip install pandas numpy geopandas shapely pyogrio pyarrow
+pip install -r requirements.txt
 export PYTHONIOENCODING=utf-8      # 콘솔이 cp949 이면 한글 stdout 이 깨진다
 
 python scripts/build_master.py        # master.parquet + build_master_report.json
