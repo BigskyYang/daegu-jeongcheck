@@ -201,8 +201,8 @@ flowchart LR
 |:---:|:---:|:---:|---|
 | <img src="https://github.com/bigskyyang.png" width="64"> | **양대천** | [@bigskyyang](https://github.com/bigskyyang) | 데이터 파이프라인(격자 마스터·유형화·배분) · 웹 화면 · FE↔AI 연동 계약 |
 | <img src="https://github.com/suvinn.png" width="64"> | **송수빈** | [@suvinn](https://github.com/suvinn) | AI 서버(에이전트 루프·도구·스키마 검증·수치 대조) |
-| <img src="https://github.com/hojink1.png" width="64"> | **권호진** | [@hojink1](https://github.com/hojink1) | <!-- TODO: 역할 확인 --> |
-| <img src="https://github.com/JANGJAEYEOL.png" width="64"> | **장재열** | [@JANGJAEYEOL](https://github.com/JANGJAEYEOL) | <!-- TODO: 역할 확인 --> |
+| <img src="https://github.com/hojink1.png" width="64"> | **권호진** | [@hojink1](https://github.com/hojink1) | 사업성 검토 · 제안 서류 작성 |
+| <img src="https://github.com/JANGJAEYEOL.png" width="64"> | **장재열** | [@JANGJAEYEOL](https://github.com/JANGJAEYEOL) | 데이터 수집 · 시연 영상 제작 |
 
 <br>
 
