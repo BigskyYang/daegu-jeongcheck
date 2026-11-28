@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --surface-subtle: #f6f8f7;
+  --text: #26323a;
+  --text-muted: #6f7b82;
+  --text-faint: #96a0a5;
+  --border: #dce4e1;
+  --border-strong: #c8d3cf;
+  --primary: #54a948;
+  --primary-dark: #33704a;
+  --primary-soft: #edf5ea;
+  --warning: #8a5a12;
+  --warning-soft: #fdf7ed;
+  --rail-text: #55705e;
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+    'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  --sidebar-width: 420px;
+  --rail-width: 80px;
+  --header-height: 76px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  min-width: 320px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
+  color: var(--text);
+  background: var(--canvas);
+}
+
+button,
+textarea,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+textarea:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

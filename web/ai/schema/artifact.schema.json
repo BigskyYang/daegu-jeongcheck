@@ -1,0 +1,178 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "artifact.v1",
+  "title": "Artifact",
+  "description": "docs/AI_HANDOFF.md §6 Artifact 타입의 JSON Schema. 서버가 도구 결과로 조립해 `artifact` 이벤트로 보내기 직전에 이 스키마로 검증한다(web/ai/tools/validate_artifact.js) — 모델이 만드는 게 아니라 서버가 만들기 때문에, 검증 실패는 재제출 대상이 아니라 서버 쪽 버그다(throw 한다).",
+  "oneOf": [
+    { "$ref": "#/$defs/ReportArtifact" },
+    { "$ref": "#/$defs/ChartArtifact" },
+    { "$ref": "#/$defs/MapArtifact" },
+    { "$ref": "#/$defs/TableArtifact" },
+    { "$ref": "#/$defs/AxisArtifact" }
+  ],
+  "$defs": {
+    "SaveInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset_id", "kind", "name", "description"],
+      "properties": {
+        "asset_id": { "type": "string" },
+        "kind": { "enum": ["axis", "dataset"] },
+        "name": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "Fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "value", "source_call_id"],
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "value": { "type": ["number", "string", "null"] },
+        "unit": { "type": "string" },
+        "source_call_id": { "type": "string" }
+      }
+    },
+    "ReportArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "id", "kind", "title", "markdown", "facts"],
+      "properties": {
+        "schema_version": { "const": "artifact.v1" },
+        "id": { "type": "string" },
+        "kind": { "const": "report" },
+        "title": { "type": "string" },
+        "markdown": { "type": "string", "description": "AI 작성. 숫자는 facts 에 있는 값만 인용" },
+        "facts": { "type": "array", "items": { "$ref": "#/$defs/Fact" } }
+      }
+    },
+    "ChartArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "id", "kind", "title", "chart", "notes", "source"],
+      "properties": {
+        "schema_version": { "const": "artifact.v1" },
+        "id": { "type": "string" },
+        "kind": { "const": "chart" },
+        "title": { "type": "string" },
+        "chart": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "x", "y", "data"],
+          "properties": {
+            "type": { "enum": ["bar", "stacked_bar", "line", "histogram"] },
+            "x": {
+              "type": "object", "additionalProperties": false, "required": ["field", "label"],
+              "properties": { "field": { "type": "string" }, "label": { "type": "string" } }
+            },
+            "y": {
+              "type": "object", "additionalProperties": false, "required": ["field", "label"],
+              "properties": { "field": { "type": "string" }, "label": { "type": "string" }, "unit": { "type": ["string", "null"] } }
+            },
+            "series": {
+              "type": ["object", "null"], "additionalProperties": false, "required": ["field", "label"],
+              "properties": { "field": { "type": "string" }, "label": { "type": "string" } }
+            },
+            "data": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        "notes": { "type": "array", "items": { "type": "string" } },
+        "source": {
+          "type": "object", "additionalProperties": false, "required": ["tool", "call_id", "input"],
+          "properties": { "tool": { "type": "string" }, "call_id": { "type": "string" }, "input": {} }
+        }
+      }
+    },
+    "MapArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "id", "kind", "title", "layer", "notes"],
+      "properties": {
+        "schema_version": { "const": "artifact.v1" },
+        "id": { "type": "string" },
+        "kind": { "const": "map" },
+        "title": { "type": "string" },
+        "layer": {
+          "oneOf": [
+            {
+              "type": "object", "additionalProperties": false, "required": ["type", "id"],
+              "properties": { "type": { "const": "builtin" }, "id": { "enum": ["overview", "type", "axis1", "axis3", "axis4", "rate"] } }
+            },
+            {
+              "type": "object", "additionalProperties": false, "required": ["type", "axis_id", "bins", "values"],
+              "properties": {
+                "type": { "const": "axis" },
+                "axis_id": { "type": "string" },
+                "bins": { "type": "array", "items": { "type": ["number", "null"] } },
+                "values": { "type": "object" },
+                "format": { "enum": ["percent", "number"] },
+                "unit": { "type": "string" }
+              }
+            }
+          ]
+        },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "TableArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "id", "kind", "title", "columns", "rows", "download_name"],
+      "properties": {
+        "schema_version": { "const": "artifact.v1" },
+        "id": { "type": "string" },
+        "kind": { "const": "table" },
+        "title": { "type": "string" },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["key", "label"],
+            "properties": { "key": { "type": "string" }, "label": { "type": "string" }, "unit": { "type": "string" } }
+          }
+        },
+        "rows": { "type": "array", "items": { "type": "object" } },
+        "download_name": { "type": "string" },
+        "save": { "$ref": "#/$defs/SaveInfo" }
+      }
+    },
+    "AxisArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "id", "kind", "title", "spec", "formula_display", "null_rule", "stats", "values", "notes", "save"],
+      "properties": {
+        "schema_version": { "const": "artifact.v1" },
+        "id": { "type": "string" },
+        "kind": { "const": "axis" },
+        "title": { "type": "string" },
+        "spec": { "type": "object" },
+        "formula_display": { "type": "string" },
+        "null_rule": { "type": "string" },
+        "format": { "enum": ["percent", "number"] },
+        "unit": { "type": "string" },
+        "stats": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["n", "n_null", "null_reasons", "quantiles"],
+          "properties": {
+            "n": { "type": "number" },
+            "n_null": { "type": "number" },
+            "null_reasons": { "type": "object" },
+            "quantiles": {
+              "type": "object", "additionalProperties": false,
+              "required": ["p10", "p25", "p50", "p75", "p90"],
+              "properties": {
+                "p10": { "type": ["number", "null"] }, "p25": { "type": ["number", "null"] },
+                "p50": { "type": ["number", "null"] }, "p75": { "type": ["number", "null"] },
+                "p90": { "type": ["number", "null"] }
+              }
+            }
+          }
+        },
+        "values": { "type": "object" },
+        "notes": { "type": "array", "items": { "type": "string" } },
+        "save": { "$ref": "#/$defs/SaveInfo" }
+      }
+    }
+  }
+}

@@ -1,0 +1,483 @@
+{
+  "schema_version": "1.0",
+  "note": "docs/AI_HANDOFF.md §8.3 표를 field 단위로 전개한 것. get_field_catalog({fields}) 는 fields 목록으로 이 fields 객체에서 골라 돌려준다. fields 를 안 주면 전체를 돌려준다.",
+  "source_docs": [
+    "docs/WEB_DATA.md",
+    "docs/MASTER_TABLE.md",
+    "docs/TYPOLOGY.md",
+    "docs/ALLOCATION.md",
+    "docs/DATA_INVENTORY.md"
+  ],
+  "verified_against": "web/public/data/{typology,metrics,allocation}.json 실측 (2026-09-16, 필드명·결측 패턴) + docs/AI_HANDOFF.md §8.3 개정판과 재대조 (2026-09-17, feat/web 병합 반영). 아래 verification_notes 에 표(§8.3)와 실측이 일치/불일치하는 지점을 남긴다.",
+  "verification_notes": [
+    "§8.3 표(2026-09-17 개정판, grid_cd·axis2_undefined_reason·budget_c_krw 3행 추가됨)의 fields 51개와 이 파일의 fields 51개가 정확히 일치한다(양방향 diff 0) — 빠진 것도 더 있는 것도 없다.",
+    "rate_c·pay_weight·pay_amount_krw·budget_c_krw: 실측(대구 밖 2,718격자만 null, 대구 안 비대상 5,141격자는 null 이 아니라 실제 값 0.0/0~9 등)이 §8.3 개정판의 서술과 정확히 일치한다 — 도구가 population='in_daegu' 로 조회하면 non-target 격자에도 숫자가 나오는 것이 정상이다.",
+    "tier: null 은 in_daegu=False(2,718) + in_daegu=True&analysis_target=False(5,141) + analysis_target=True인데 유형 미확정인 5격자, 합 7,864격자에서 관찰된다(§8.3 tier 행과 일치). rate_c와 달리 tier 는 non-target-in-daegu 격자에도 값을 주지 않는다(0이 아니라 null).",
+    "axis1_class/axis3_class/axis4_class: 값이 null인 것은 axis*_value 자체가 없어서가 아니라 '그 격자가 8유형 분류에 실패했는가'로 결정된다(§8.3 axis{1,3,4}_class 행과 일치). 실측: 유형 미확정 5격자 중 axis3_value가 null인 것은 4개, axis4_value가 null인 것은 0개(전부 값 있음)인데도 axis3_class·axis4_class는 5격자 전부 null이다. 즉 세 축 중 하나라도 결측이면 세 class 컬럼이 함께 null이 된다(격자 단위 전부-아니면-전무, TYPOLOGY.md §3.2).",
+    "adm_dong: §8.3 개정판은 null 의미를 '–'(사실상 미기재)로만 두는데, 이건 이전 버전('조인 실패'라고 명시)에서 실측(828/828 매칭, 결측 0건, TYPOLOGY.md §8.2)과 어긋났던 것이 고쳐진 결과다 — 지금 서술은 실측과 어긋나지 않는다.",
+    "pop_2018 결측률 0.5429·permit_age_median 결측률 0.8600 — MASTER_TABLE.md §5.1 수치와 실측이 정확히 일치.",
+    "axis1_class/axis3_class/axis4_class 임계값(meta.axis_definitions.thresholds.values.*)의 모집단은 각 축 자신의 analysis_target 유효 격자가 아니라 '세 축(axis1·axis3·axis4) 모두 유효한 828격자'다(TYPOLOGY.md §6.1). 개별 유효 격자 수는 axis1_value 828(우연히 828과 일치)·axis3_value 829·axis4_value 833(전부 다름) — axis3·axis4는 828보다 많다. 이 차이 때문에 axis3_value 자체의 중앙값(0.032981530343007916, n=829)과 임계값(0.03292912133588752, n=828-교집합)이 다르다. 세부 진단·증거 격자(마마06b61a)는 axis1_class 필드 항목과 web/ai/tests/compute_axis.test.js 참고.",
+    "grid_cd/axis2_undefined_reason/budget_c_krw: 2026-09-16 세션에서는 §8.3 표에 이 셋을 위한 전용 행이 없어 실존 근거(typology/allocation.json 레코드 키 실측)만으로 항목을 추가했다. 2026-09-17 feat/web 병합으로 §8.3 에 세 행이 정식 추가됐고, 표 내용과 이 파일의 기존 서술을 대조해 세부 사실(grid_cd 의 3파일 동일 키 집합, budget_c_krw 의 유형8 42.24% 연결, axis2_value 의 permit_open_cnt 대체 감각)을 보강했다 — '문서에 행이 없다'던 기존 기록은 해소됨."
+  ],
+  "fields": {
+    "grid_cd": {
+      "file": "공통 (typology·metrics·allocation 세 파일의 조인 키)",
+      "label": "격자 코드",
+      "meaning": "500m 격자코드 (8자, 예: 라마85a56a) — typology/metrics/allocation 세 파일이 이 값으로 조인된다",
+      "unit": "– (문자열)",
+      "null_meaning": "없음. 8,692격자 전부 고유값",
+      "caution": "세 파일 모두 같은 8,692행 프레임이고 grid_cd 키 집합이 동일하다(실측 — 조인 시 유실되는 행 없음). 격자 경계 SHP(GRID_CD)와 동일 형식. §7 ListGridsQuery 의 columns 에 직접 넣을 수 있는 필드다 — 정렬 기준(grid_cd asc)의 최종 동점 처리에도 쓰인다.",
+      "source": "docs/DATA_INVENTORY.md §A, §B.1; docs/WEB_DATA.md; docs/AI_HANDOFF.md §7, §8.3"
+    },
+    "in_daegu": {
+      "file": "typology",
+      "label": "대구 내부 여부",
+      "meaning": "격자 중심점이 대구광역시 행정경계 내부인지 (bnd_sido SIDO_CD='22' in-polygon)",
+      "unit": "bool",
+      "null_meaning": "없음. 전 8,692격자에 값 존재",
+      "caution": "false = 2km 버퍼 영역(대구 밖). 정책·배분 관련 필드(rate_c, pay_weight 등)가 null인지 판단하는 1차 기준이 이 필드다.",
+      "source": "docs/WEB_DATA.md; docs/MASTER_TABLE.md §1.1"
+    },
+    "analysis_target": {
+      "file": "typology",
+      "label": "분석 대상 여부",
+      "meaning": "in_daegu && store_cnt >= 10 (833격자)",
+      "unit": "bool",
+      "null_meaning": "없음",
+      "caution": "이 기준으로 833격자가 정해졌다. 다른 하한(점포 5·20·30 등)과의 비교 재료는 있으나(MASTER_TABLE.md §6) 채택되지 않았다 — 기준을 다시 정하자고 제안하지 않는다.",
+      "source": "docs/TYPOLOGY.md §1; docs/MASTER_TABLE.md §6"
+    },
+    "adm_dong": {
+      "file": "typology",
+      "label": "행정동명",
+      "meaning": "격자 중심점을 행정동 경계(bnd_dong_00_2025_2Q.shp)에 공간조인한 행정동명",
+      "unit": "– (문자열)",
+      "null_meaning": "이론상 조인 실패. 실측 결측 0건(828/828 매칭)",
+      "caution": "시군구 필드는 웹 데이터에 없다. 시군구 단위 질문은 행정동명에서 파생해야 하며, 그 매핑 방법은 확인 필요.",
+      "source": "docs/WEB_DATA.md; docs/TYPOLOGY.md §8.2"
+    },
+    "axis1_value": {
+      "file": "typology",
+      "label": "수요 구조",
+      "meaning": "수요 구조 = emp_2024 / pop_2024",
+      "unit": "비율",
+      "null_meaning": "pop_2024 가 NaN 이거나 0이면 계산 불가 → null. analysis_target 833 중 5격자",
+      "caution": "압박 등급(tier) 계산에 쓰지 않는다 — 수요 구조는 압박의 크기가 아니라 상권의 성격이다(ALLOCATION.md §2.1). pop_2024 ≤ 50인 격자(56개, 6.7%)에서 SGIS 마스킹 하한 영향으로 값이 노이즈에 지배된다(왜도 7.70, max 233.2).",
+      "source": "docs/TYPOLOGY.md §2.2, §3, §3.1, §11-1"
+    },
+    "axis2_value": {
+      "file": "typology",
+      "label": "개·폐업 흐름",
+      "meaning": "개·폐업 흐름 = (permit_open_3y − permit_closed_3y) / store_cnt_food (최근 3년 음식점포 대비 순증률)",
+      "unit": "비율",
+      "null_meaning": "최근 3년 개·폐업 합이 0 이거나 store_cnt_food=0 이면 null(\"동태 미관측\"). analysis_target 833 중 84격자(유형 확정 828 기준 82격자). 사유는 axis2_undefined_reason 에 문자열로 남음 — 실측 값은 정확히 '최근3년 개폐업 0건' 또는 '음식 점포 0' 둘뿐",
+      "caution": "0으로 채우지 않는다 — '순증 0(개업=폐업)'과 '동태 미관측'은 의미가 다르다. 유형 내 순위(정렬)에만 쓰고 분류(1단계)에는 쓰지 않는다. store_cnt_food(음식점포 분모 크기)가 1~2인 격자에서 지표가 발산한다(max +2.000, 유형 5·7에 몰림) — 해석 시 발산 위험을 caution으로 알린다. ⚠️ store_cnt_food 자체는 typology/metrics/allocation.json 어디에도 없는 필드다(마스터 파이프라인 내부 계산용, §8.3 개정판에 명시) — '분모 크기를 함께 표시하라'는 지시는 이 세 파일이 제공하는 값으로는 이행할 수 없으므로 하지 않는다. 분모 감각이 필요하면 permit_open_cnt(일반음식점 영업중 수)가 가장 가깝지만 출처·정의가 달라 store_cnt_food 와 같은 수는 아니다(§8.3).",
+      "source": "docs/TYPOLOGY.md §3, §3.1, §5.3, §9.1, §9.2, §9.3; docs/AI_HANDOFF.md §8.3"
+    },
+    "axis2_undefined_reason": {
+      "file": "typology",
+      "label": "개·폐업 흐름 미관측 사유",
+      "meaning": "axis2_value 가 미관측(null)인 사유 — §7 ListGridsQuery 후보 표의 열",
+      "unit": "– (문자열)",
+      "null_meaning": "axis2_value 가 정의된 격자는 이 필드가 null (사유가 없다는 뜻 — 결측이 아니라 '해당 없음')",
+      "caution": "실측 값은 정확히 두 가지뿐이다: '최근3년 개폐업 0건' 또는 '음식 점포 0'. 이 문자열을 임의로 바꿔 쓰지 않는다 — 그대로 인용한다.",
+      "source": "docs/TYPOLOGY.md §9.2, §10.1; web/ai/tests(typology.json 실측, 2026-09-16)"
+    },
+    "axis3_value": {
+      "file": "typology",
+      "label": "경쟁 압력",
+      "meaning": "경쟁 압력 = store_cnt / (pop_2024 + emp_2024) (주간 활동인구 1인당 점포 수)",
+      "unit": "비율",
+      "null_meaning": "pop_2024·emp_2024 중 하나라도 NaN이면 합도 NaN → null. 합이 0이어도 null. analysis_target 833 중 4격자",
+      "caution": "분모는 pop 이 아니라 pop+emp 다 — 되돌리지 말 것. 최초 정의(store/pop)는 axis1과 분모를 공유해 ρ(axis1,axis3)=0.8686으로 발산했고, pop+emp로 바꿔 0.4794로 낮췄다(TYPOLOGY.md §2). 자연 단절점이 없는 단봉 분포라 중앙값 임계값이 ±10%에서 11.23% 격자를 흔든다.",
+      "source": "docs/TYPOLOGY.md §2.2~§2.5, §3, §3.1, §6.4"
+    },
+    "axis4_value": {
+      "file": "typology",
+      "label": "고정비 부담",
+      "meaning": "고정비 부담 — 격자 내 개별공시지가 필지의 중앙값 (2026-01-01 기준, A9=원/㎡)",
+      "unit": "원/㎡",
+      "null_meaning": "격자 내 가격 보유 필지가 0개면 null. analysis_target 833 중 0격자(전부 값 있음)",
+      "caution": "평균·가중평균이 아니라 중앙값을 채택했다 — 가격 결측 필지 28.27%가 도로·하천·국공유지에 몰려 평균·가중평균은 그 편향을 증폭한다. 세 축 중 임계값 안정성이 가장 낮다(±10% 이동 시 16.91% 격자 유형 변경, 분포가 80~125만원/㎡ 구간에 41% 몰려 있어서).",
+      "source": "docs/TYPOLOGY.md §3, §3.1, §4, §4.4, §6.4"
+    },
+    "axis1_class": {
+      "file": "typology",
+      "label": "수요 구조 구분",
+      "meaning": "axis1_value 를 임계값(0.3613437132933198) 기준으로 나눈 高/低",
+      "unit": "– (범주: \"高\" | \"低\")",
+      "null_meaning": "analysis_target=False, 또는 8유형 분류 실패 5격자(세 축 중 하나라도 결측이면 세 class 컬럼이 함께 null — axis1_class 자신의 axis1_value가 있어도 다른 축이 결측이면 null이 된다)",
+      "caution": "세 축 모두 median 분할을 채택했다. 자연 단절점(Otsu)·정책 기준은 전부 30격자 미만 유형을 만들어 폐기됐다(TYPOLOGY.md §6.3). 세 후보 중 axis1은 상대적으로 안정적(±10%에서 6.76% 변경). ⚠️ 임계값 모집단은 'analysis_target 중 axis1·axis3·axis4 세 축이 모두 유효한 828격자'다(TYPOLOGY.md §6.1) — axis1_value 만의 개별 유효 격자 수(828)와 우연히 같아서 '전체 analysis_target 중앙값'처럼 보이지만, axis3·axis4는 이 828과 개별 유효 격자 수가 다르다(아래 axis3_class·axis4_class 참고). 이 임계값은 이미 확정된 8유형 분류용이다 — AI가 새로 만드는 축(compute_axis)의 高/低 판정에 이 828-교집합 임계값을 재사용하거나 새 축을 이 값과 비교하지 않는다. 새 축이 필요한 등급이면 그 축 자신의 모집단에서 별도로 중앙값을 계산한다.",
+      "source": "docs/TYPOLOGY.md §3.2, §6, §6.1, §6.3, §6.4, §6.5"
+    },
+    "axis3_class": {
+      "file": "typology",
+      "label": "경쟁 압력 등급",
+      "meaning": "axis3_value 를 임계값(0.03292912133588752) 기준으로 나눈 高/低",
+      "unit": "– (범주: \"高\" | \"低\")",
+      "null_meaning": "analysis_target=False, 또는 8유형 분류 실패 5격자(위 axis1_class 항목의 전부-아니면-전무 규칙과 동일)",
+      "caution": "tier(압박 등급) 계산의 두 요인 중 하나. 자연 단절점이 없는 단봉 분포라 임계값이 세 후보(중앙값/Otsu원값/Otsu log)에서 ±10% 안에 모여 있다 — 다르게 말하면 '어느 기준을 써도 비슷한 분할'이다. 안정성은 중간(±10%에서 11.23% 변경). ⚠️ 임계값 0.03292912133588752 는 axis3_value 자체의 유효 격자(829개)의 중앙값이 아니라 '세 축 모두 유효한 828격자'(axis1_class 항목 참고)의 중앙값이다 — 실측: axis3_value만 유효하고 axis1_value가 결측인 격자가 1개(마마06b61a) 있어 829≠828. 829개 전체로 다시 중앙값을 구하면 0.032981530343007916로 다른 값이 나온다(2026-09-16 세션에서 이 차이로 테스트가 한 번 실패했다 — web/ai/tests/compute_axis.test.js 참고). AI가 compute_axis 로 만든 새 축을 이 828-교집합 임계값과 비교하지 않는다.",
+      "source": "docs/TYPOLOGY.md §6, §6.1, §6.4, §6.5; docs/ALLOCATION.md §2.1, §2.2"
+    },
+    "axis4_class": {
+      "file": "typology",
+      "label": "고정비 부담 등급",
+      "meaning": "axis4_value 를 임계값(1,055,500원/㎡) 기준으로 나눈 高/低",
+      "unit": "– (범주: \"高\" | \"低\")",
+      "null_meaning": "analysis_target=False, 또는 8유형 분류 실패 5격자(위와 동일 규칙)",
+      "caution": "tier 계산의 두 요인 중 하나이자 세 축 중 가장 불안정(±10%에서 16.91% 격자 변경) — 배분 단계에서 이 불안정이 증폭돼(ALLOCATION.md §5.3) axis4×1.1 시나리오에서 tier가 바뀌는 격자가 78개, 5%p 대상 변경률 30.36%까지 간다. ⚠️ 이 임계값도 axis4_value 자체의 유효 격자(833개, 결측 0)가 아니라 '세 축 모두 유효한 828격자'(axis1_class 항목 참고) 기준이다 — 829·833처럼 개별 축의 n 이 828보다 클 때는 자기 유효 모집단의 중앙값이 이 임계값과 다를 수 있다. AI가 compute_axis 로 만든 새 축을 이 828-교집합 임계값과 비교하지 않는다.",
+      "source": "docs/TYPOLOGY.md §6, §6.1, §6.4; docs/ALLOCATION.md §5.3"
+    },
+    "type_id": {
+      "file": "typology",
+      "label": "상권 유형 번호",
+      "meaning": "axis1·axis3·axis4 의 高/低 조합(2×2×2)으로 나눈 8유형의 번호 (1~8)",
+      "unit": "– (정수 1~8)",
+      "null_meaning": "analysis_target=False, 또는 세 축 중 하나라도 결측이라 분류 불가한 5격자",
+      "caution": "분류는 analysis_target=True 격자에만 부여한다 — 비타깃 격자에 같은 유형을 붙이면 임계값의 준거집단이 달라져 의미가 바뀐다. 유형을 임의로 골라 배분 결과를 조정하지 않는다(유형 8이 배정 예산 42.24%를 가져가는 결과를 그대로 기록, ALLOCATION.md §2.6).",
+      "source": "docs/TYPOLOGY.md §1, §6.5, §7.2, §10.1; docs/ALLOCATION.md §2.6"
+    },
+    "type_label": {
+      "file": "typology",
+      "label": "상권 유형명",
+      "meaning": "8유형의 한글 라벨 (예: \"도심 핵심 상권형\")",
+      "unit": "– (문자열)",
+      "null_meaning": "type_id 와 동일 (같은 5격자, 같은 비타깃 격자)",
+      "caution": "라벨은 축 조합의 해석이다. 최빈 행정동으로 교차확인했으나(TYPOLOGY.md §8.2) 현장 검증은 하지 않았다 — 라벨을 사실 확정처럼 말하지 않는다.",
+      "source": "docs/TYPOLOGY.md §8.1, §8.2, §11-10; web/public/data/meta.json types"
+    },
+    "pop_2018": {
+      "file": "metrics",
+      "label": "2018년 거주인구",
+      "meaning": "2018년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "2018년·해당 격자에 long 포맷 CSV 행이 없음(통계 미제공). 0이 아니다",
+      "caution": "값 0은 실제 0과 소규모(<5) 마스킹 확률대체가 섞여 구분 불가(C-15). ±7 iLBA 노이즈 포함 — 절대 카운트로 신뢰하지 말 것. 실측 결측률 0.5429(8,692행 기준, MASTER_TABLE.md §5.1과 일치 확인).",
+      "source": "docs/MASTER_TABLE.md §1.1, §5.1; docs/DATA_INVENTORY.md C-15"
+    },
+    "pop_2019": {
+      "file": "metrics",
+      "label": "2019년 거주인구",
+      "meaning": "2019년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2019년 행 없음",
+      "caution": "pop_2018과 동일한 마스킹·노이즈 주의(C-15). 연도별 보유 격자 수가 매년 늘어난다(커버리지 확대, 격자 프레임 자체는 불변) — TYPOLOGY.md §4.2 참조.",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15"
+    },
+    "pop_2020": {
+      "file": "metrics",
+      "label": "2020년 거주인구",
+      "meaning": "2020년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2020년 행 없음",
+      "caution": "동일 주의(C-15).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15"
+    },
+    "pop_2021": {
+      "file": "metrics",
+      "label": "2021년 거주인구",
+      "meaning": "2021년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2021년 행 없음",
+      "caution": "동일 주의(C-15).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15"
+    },
+    "pop_2022": {
+      "file": "metrics",
+      "label": "2022년 거주인구",
+      "meaning": "2022년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2022년 행 없음",
+      "caution": "동일 주의(C-15).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15"
+    },
+    "pop_2023": {
+      "file": "metrics",
+      "label": "2023년 거주인구",
+      "meaning": "2023년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2023년 행 없음",
+      "caution": "동일 주의(C-15). 같은 이름의 '9023년_*' 오타 파일은 마스터에서 제외됐다(C-1) — 2023년 값은 정상 파일 기준.",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-1, C-15"
+    },
+    "pop_2024": {
+      "file": "metrics",
+      "label": "2024년 거주인구",
+      "meaning": "2024년 총인구 (SGIS to_in_001)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2024년 행 없음",
+      "caution": "axis1_value·axis3_value의 분모 성분. 동일 주의(C-15).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15; docs/TYPOLOGY.md §3"
+    },
+    "biz_2018": {
+      "file": "metrics",
+      "label": "2018년 사업체 수",
+      "meaning": "2018년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2018년 행 없음",
+      "caution": "값 0은 실제 0과 소규모(<3) 마스킹이 섞임, ±4 노이즈(C-15). 2019→2020 전이에 보유 격자 수가 계단식으로 급증(+13.4%, 원인 미판정, C-18) — 7개년 추세를 그대로 해석하면 안 됨.",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "biz_2019": {
+      "file": "metrics",
+      "label": "2019년 사업체 수",
+      "meaning": "2019년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2019년 행 없음",
+      "caution": "동일 주의(C-15, C-18). 2019→2020 전이가 이 필드와 biz_2020 사이에서 일어난다.",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "biz_2020": {
+      "file": "metrics",
+      "label": "2020년 사업체 수",
+      "meaning": "2020년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2020년 행 없음",
+      "caution": "2019→2020 계단식 증가의 도착점(C-18) — 보조 축 '사업체 증가율'을 만들 때 2019년 대신 2020년을 시작점으로 쓰는 이유.",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-18"
+    },
+    "biz_2021": {
+      "file": "metrics",
+      "label": "2021년 사업체 수",
+      "meaning": "2021년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2021년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "biz_2022": {
+      "file": "metrics",
+      "label": "2022년 사업체 수",
+      "meaning": "2022년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2022년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "biz_2023": {
+      "file": "metrics",
+      "label": "2023년 사업체 수",
+      "meaning": "2023년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2023년 행 없음",
+      "caution": "동일 주의(C-15, C-18). '9023년_*' 오타 파일 제외 후 값(C-1).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-1, C-15, C-18"
+    },
+    "biz_2024": {
+      "file": "metrics",
+      "label": "2024년 사업체 수",
+      "meaning": "2024년 총사업체수 (SGIS to_fa_010)",
+      "unit": "개",
+      "null_meaning": "해당 격자에 2024년 행 없음",
+      "caution": "axis1_value의 분자 성분. biz_2024=0인 338격자 중 74격자(21.9%)에 실제 점포(1~3개)가 있다(MASTER_TABLE.md §3) — 사업체 대체물로 store_cnt를 쓰지 말 것.",
+      "source": "docs/MASTER_TABLE.md §1.1, §3; docs/DATA_INVENTORY.md C-15, C-18; docs/TYPOLOGY.md §3"
+    },
+    "emp_2018": {
+      "file": "metrics",
+      "label": "2018년 종사자 수",
+      "meaning": "2018년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2018년 행 없음",
+      "caution": "biz_*와 같은 격자 집합에서 결측(사업체·종사자는 동일 커버리지). 동일 마스킹·노이즈 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1, §4.3; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "emp_2019": {
+      "file": "metrics",
+      "label": "2019년 종사자 수",
+      "meaning": "2019년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2019년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "emp_2020": {
+      "file": "metrics",
+      "label": "2020년 종사자 수",
+      "meaning": "2020년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2020년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-18"
+    },
+    "emp_2021": {
+      "file": "metrics",
+      "label": "2021년 종사자 수",
+      "meaning": "2021년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2021년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "emp_2022": {
+      "file": "metrics",
+      "label": "2022년 종사자 수",
+      "meaning": "2022년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2022년 행 없음",
+      "caution": "동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18"
+    },
+    "emp_2023": {
+      "file": "metrics",
+      "label": "2023년 종사자 수",
+      "meaning": "2023년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2023년 행 없음",
+      "caution": "동일 주의(C-15, C-18). '9023년_*' 오타 파일 제외 후 값(C-1).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-1, C-15, C-18"
+    },
+    "emp_2024": {
+      "file": "metrics",
+      "label": "2024년 종사자 수",
+      "meaning": "2024년 총종사자수 (SGIS to_em_020)",
+      "unit": "명",
+      "null_meaning": "해당 격자에 2024년 행 없음",
+      "caution": "axis1_value의 분모 성분, axis3_value 분모의 절반. 동일 주의(C-15, C-18).",
+      "source": "docs/MASTER_TABLE.md §1.1; docs/DATA_INVENTORY.md C-15, C-18; docs/TYPOLOGY.md §3"
+    },
+    "store_cnt": {
+      "file": "metrics",
+      "label": "점포 수(유흥·도박·마사지 등 제외)",
+      "meaning": "소상공인 상가(상권)정보 점포 수 — 가맹 제외 업종 키워드 필터 적용(유흥·무도·복권·카지노·마사지·안마)",
+      "unit": "개",
+      "null_meaning": "없음. 조인 결과 없는 격자는 0으로 채움 — 이 0은 진짜 0이다(좌표 기반 점 데이터라 SGIS의 마스킹 0과 성격이 다름)",
+      "caution": "상가정보는 소매·음식·생활서비스 등 10개 대분류만 커버한다 — 제조·도매·금융·운수·공공은 없다(C-19). biz_2024가 30~86인데 store_cnt=0인 격자가 12개 있어, 사업체의 대체물로 쓸 수 없다(MASTER_TABLE.md §3.3). 필터는 근사이며 노래방·목욕탕·주류소매 등은 제외하지 않았고, 대형마트·백화점·SSM도 이 필터로는 동네슈퍼와 구분 못해 제외되지 않았다(배분 단계의 n_large·n_ssm이 별도로 식별).",
+      "source": "docs/MASTER_TABLE.md §1.2, §2, §3.3; docs/DATA_INVENTORY.md C-19"
+    },
+    "store_cnt_raw": {
+      "file": "metrics",
+      "label": "점포 수(업종 필터 미적용)",
+      "meaning": "상가(상권)정보 점포 수 — 가맹 제외 필터 미적용(원본 전량)",
+      "unit": "개",
+      "null_meaning": "없음",
+      "caution": "store_cnt와 0/>0 교차표가 완전히 동일하다 — 제외된 1,786건(1.51%) 전부 다른 점포가 이미 있는 격자에 있었다는 뜻. 두 컬럼을 둘 다 남긴 이유는 공식 가맹 제외 목록이 확보되면 필터를 재적용할 수 있게 하기 위함.",
+      "source": "docs/MASTER_TABLE.md §2.2"
+    },
+    "permit_open_cnt": {
+      "file": "metrics",
+      "label": "영업중 음식점 수",
+      "meaning": "일반음식점 현재 영업중 업소 수 (영업상태명='영업/정상', 전체 기간 누적)",
+      "unit": "개",
+      "null_meaning": "없음",
+      "caution": "permit_open_1y/3y와 정의가 다르다 — 이 필드는 '현재 상태' 스냅샷이고, 1y/3y는 '그 기간에 인허가된 사건'이다.",
+      "source": "docs/MASTER_TABLE.md §1.2"
+    },
+    "permit_closed_cnt": {
+      "file": "metrics",
+      "label": "폐업 음식점 수(전체 기간)",
+      "meaning": "일반음식점 폐업 업소 수 (영업상태명='폐업', 전체 기간 누적)",
+      "unit": "개",
+      "null_meaning": "없음",
+      "caution": "좌표 결측이 폐업 건에 치우친다(전체기간 폐업 결측 5.4% vs 영업 1.1%). 폐업연도가 오래될수록 결측률이 높다(~2009년 10.2%) → 옛 폐업을 과소집계한다(C-20). 추세·전체기간 비교에는 permit_closed_3y가 더 안전하다.",
+      "source": "docs/MASTER_TABLE.md §1.4; docs/DATA_INVENTORY.md C-20"
+    },
+    "permit_open_1y": {
+      "file": "metrics",
+      "label": "최근 1년 음식점 개업 수",
+      "meaning": "기준일(2026-09-07) 직전 1년간 인허가된 건수 (이후 폐업 여부 무관)",
+      "unit": "개",
+      "null_meaning": "없음",
+      "caution": "permit_open_cnt와 정의가 다르다 — 사후 폐업한 건도 센다.",
+      "source": "docs/MASTER_TABLE.md §1.2"
+    },
+    "permit_closed_1y": {
+      "file": "metrics",
+      "label": "최근 1년 음식점 폐업 수",
+      "meaning": "기준일 직전 1년간 폐업한 건수",
+      "unit": "개",
+      "null_meaning": "없음",
+      "caution": "좌표 결측 편향이 작다(최근 1년 폐업 결측률 1.76%, 전체기간 5.4%보다 낮음) — 최근 창 지표가 전체기간보다 신뢰도가 높다.",
+      "source": "docs/DATA_INVENTORY.md C-20"
+    },
+    "permit_open_3y": {
+      "file": "metrics",
+      "label": "최근 3년 음식점 개업 수",
+      "meaning": "기준일 직전 3년간 인허가된 건수",
+      "unit": "개",
+      "null_meaning": "없음",
+      "caution": "axis2_value의 분자 성분(순증의 개업 쪽). ⚠️ 이 필드로 새 비율 축을 만들 때 store_cnt를 분모로 쓰면 Axis 2(분모 store_cnt_food, 음식 업종만)와 업종 범위가 달라진다 — permit_closed_3y 항목 참고.",
+      "source": "docs/MASTER_TABLE.md §1.2; docs/TYPOLOGY.md §3, §5"
+    },
+    "permit_closed_3y": {
+      "file": "metrics",
+      "label": "최근 3년 음식점 폐업 수",
+      "meaning": "기준일 직전 3년간 폐업한 건수",
+      "unit": "개",
+      "null_meaning": "없음",
+      "caution": "axis2_value 분자 성분(순증의 폐업 쪽)이자 취약 정의 V2(폐업률=closed_3y/store_cnt_food 상위 25%)의 분자. 좌표 결측 편향이 가장 작다(0.99%) — 이래서 3년 창을 채택했다(전체기간·5년 대신). ⚠️ 이 필드로 새 비율 축(예: 폐업 압력)을 만들 때 분모를 store_cnt로 쓰면 Axis 2의 원래 정의(분모 store_cnt_food, 음식 업종만)와 업종 범위가 달라진다 — store_cnt_food는 이 세 웹 데이터 파일 어디에도 없어(axis2_value 항목 참고) 새 축에서 그대로 재현할 수 없다. store_cnt로 대체해 \"Axis 2가 상쇄한 폐업 성분을 분해한 것\"으로 소개하지 않는다 — 분모를 못 맞추면 이 분해 축 자체를 만들지 않는다.",
+      "source": "docs/DATA_INVENTORY.md C-20; docs/TYPOLOGY.md §5.1; docs/ALLOCATION.md §3.1"
+    },
+    "permit_age_median": {
+      "file": "metrics",
+      "label": "음식점 업력 중앙값",
+      "meaning": "영업중 일반음식점 업소의 업력 (기준일−인허가일자)/365.25 의 중앙값",
+      "unit": "년",
+      "null_meaning": "영업중 업소가 0인 격자(0년이 아니라 '정의되지 않음' — 실측 결측률 0.8600, 7,475격자)",
+      "caution": "2000~2002년 인허가 일괄등록 아티팩트로 추정(영업중 업소의 9.18%가 이 구간). 이를 제외하고 재계산하면 격자의 45.02%에서 median이 변동한다(대부분 음수=업력 낮아짐) — 절대치로 신뢰하지 말고 비교 재료로만 쓸 것.",
+      "source": "docs/MASTER_TABLE.md §1.2, §5.2; docs/DATA_INVENTORY.md C-21"
+    },
+    "permit_age_p25": {
+      "file": "metrics",
+      "label": "음식점 업력 하위 25%",
+      "meaning": "영업중 일반음식점 업소 업력의 25분위",
+      "unit": "년",
+      "null_meaning": "영업중 업소가 0인 격자",
+      "caution": "permit_age_median과 동일한 2000~2002 등록 아티팩트 주의(C-21).",
+      "source": "docs/MASTER_TABLE.md §1.2; docs/DATA_INVENTORY.md C-21"
+    },
+    "permit_age_p75": {
+      "file": "metrics",
+      "label": "음식점 업력 상위 25%",
+      "meaning": "영업중 일반음식점 업소 업력의 75분위",
+      "unit": "년",
+      "null_meaning": "영업중 업소가 0인 격자",
+      "caution": "permit_age_median과 동일한 2000~2002 등록 아티팩트 주의(C-21).",
+      "source": "docs/MASTER_TABLE.md §1.2; docs/DATA_INVENTORY.md C-21"
+    },
+    "tier": {
+      "file": "allocation",
+      "label": "압박 등급",
+      "meaning": "압박 등급 = [axis3_class=='高'] + [axis4_class=='高'] ∈ {0, 1, 2}",
+      "unit": "– (정수 0/1/2)",
+      "null_meaning": "in_daegu=False(2,718) + in_daegu=True&analysis_target=False(5,141) + analysis_target=True인데 유형 미확정 5격자 = 실측 7,864격자에서 null. rate_c와 달리 non-target-in-daegu 격자에도 0을 주지 않고 null이다.",
+      "caution": "Axis 1은 이 계산에 쓰지 않는다 — 수요 구조는 압박의 크기가 아니라 상권의 성격이라고 봐서다. tier2=유형4·8(226격자), tier1=유형2·3·6·7(376격자), tier0=유형1·5(226격자).",
+      "source": "docs/ALLOCATION.md §2.1, §2.2"
+    },
+    "rate_c": {
+      "file": "allocation",
+      "label": "추가 캐시백률",
+      "meaning": "정책 (c) 우선순위 차등의 추가 캐시백률",
+      "unit": "decimal fraction (0 / 0.03 / 0.05 만 허용)",
+      "null_meaning": "in_daegu=False 격자만 null(실측 2,718건, 정책 관할 밖). in_daegu=True인데 analysis_target=False인 5,141격자는 null이 아니라 0.0(0%p)이 채워져 있다 — '비대상'이라는 한 단어로 뭉뚱그리면 안 된다.",
+      "caution": "이 세 값 외 다른 율은 절대 만들지 않는다(연속율·8단계율 금지). 5%p는 tier2 유형 내 Axis2 하위 25%(q_fixed=0.25, 예산과 무관하게 고정)를 먼저 배정하고 남은 예산으로 3%p 범위를 정한다 — 순서를 뒤집으면 예산 −30%에서 5%p 구간이 통째로 사라진다(ALLOCATION.md §2.3).",
+      "source": "docs/ALLOCATION.md §0.2, §2.2, §2.3, §2.5; CLAUDE.md 배분 확정 사항"
+    },
+    "pay_weight": {
+      "file": "allocation",
+      "label": "가맹 가능 점포 수",
+      "meaning": "결제액 대리 가중치 = 가맹 가능 점포 수 (store_cnt − n_large − n_ssm)",
+      "unit": "개 (점포 수)",
+      "null_meaning": "in_daegu=False 격자만 null(실측 2,718건). in_daegu=True&non-target 격자도 값이 있다(0~9, 실측)",
+      "caution": "실제 결제액이 아니다 — 대구로페이 결제 데이터는 이 저장소에 없다. 백화점·대형마트·복합쇼핑몰·쇼핑센터 입점 매장과 SSM만 뺐고, 전통시장(서문시장 등)은 대규모점포 원장에 있어도 그대로 포함한다 — 대규모점포를 일괄 제외하면 정반대로 틀린다(ALLOCATION.md §1.3).",
+      "source": "docs/ALLOCATION.md §1, §1.3, §1.4, §1.5"
+    },
+    "pay_amount_krw": {
+      "file": "allocation",
+      "label": "결제 규모 시나리오값(점포 수 기반)",
+      "meaning": "pay_share_daegu(결제 비중) × 발행액 3,000억 — 정책 시나리오상의 추정 결제액",
+      "unit": "원 (KRW)",
+      "null_meaning": "in_daegu=False 격자만 null(pay_weight와 동일 패턴)",
+      "caution": "대리지표이며 실제 결제액이 아니다. 발행액 3,000억이 전액 결제된다는 가정 위에 있다(미사용 잔액·환불 미고려) — 절대 금액을 주장하지 않는다.",
+      "source": "docs/ALLOCATION.md §0.3, §1, §6.1; CLAUDE.md 배분 확정 사항"
+    },
+    "budget_c_krw": {
+      "file": "allocation",
+      "label": "캐시백 배정액(시나리오)",
+      "meaning": "정책 C(우선순위 차등)의 격자별 배정액 = pay_amount_krw × rate_c",
+      "unit": "원 (KRW)",
+      "null_meaning": "in_daegu=False 격자만 null(실측). in_daegu=True&non-target 격자는 rate_c=0 이라 0.0(null 아님)",
+      "caution": "pay_amount_krw 와 마찬가지로 실제 배정 집행액이 아니라 대리지표 기반 시나리오 값이다. analysis_target 합계는 예산 상한 90억(8,999,580,753원, 미집행 419,247원)과 실측 일치한다 — 절대 금액을 주장하지 않는다. 유형별 예산 비중(유형 8 = 42.24%)은 이 필드의 유형별 합에서 나온 값이다(§8.2, ALLOCATION.md §2.6) — 유형을 임의로 조정해 이 비중을 바꾸지 않는다.",
+      "source": "docs/ALLOCATION.md §2.5, §2.6, §6.1; docs/AI_HANDOFF.md §8.2, §8.3; CLAUDE.md 배분 확정 사항"
+    }
+  }
+}

@@ -1,0 +1,191 @@
+{
+ "v": 1,
+ "scenario": "unsupported",
+ "phase": "plan",
+ "query": "",
+ "model": "mock",
+ "recorded_at": null,
+ "events": [
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 0,
+   "t": 0,
+   "type": "run_started",
+   "phase": "plan",
+   "query": ""
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 1,
+   "t": 300,
+   "type": "status",
+   "step": {
+    "id": "s1",
+    "label": "보유 자료 확인",
+    "state": "running",
+    "tool": "get_data_inventory"
+   }
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 2,
+   "t": 1000,
+   "type": "status",
+   "step": {
+    "id": "s1",
+    "label": "보유 자료 확인",
+    "state": "done",
+    "detail": "원본 파일 625개"
+   }
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 3,
+   "t": 1100,
+   "type": "status",
+   "step": {
+    "id": "s2",
+    "label": "계획 정리",
+    "state": "running",
+    "tool": "submit_plan"
+   }
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 4,
+   "t": 1800,
+   "type": "status",
+   "step": {
+    "id": "s2",
+    "label": "계획 정리",
+    "state": "warn",
+    "detail": "시연 모드에서 준비되지 않은 질문"
+   }
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 5,
+   "t": 1900,
+   "type": "message_delta",
+   "text": "지금은 시연"
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 6,
+   "t": 1945,
+   "type": "message_delta",
+   "text": " 모드라 준"
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 7,
+   "t": 1990,
+   "type": "message_delta",
+   "text": "비된 질문만"
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 8,
+   "t": 2035,
+   "type": "message_delta",
+   "text": " 분석할 수"
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 9,
+   "t": 2080,
+   "type": "message_delta",
+   "text": " 있습니다."
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 10,
+   "t": 2125,
+   "type": "message_delta",
+   "text": " 실제 AI"
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 11,
+   "t": 2170,
+   "type": "message_delta",
+   "text": "가 연결되면"
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 12,
+   "t": 2215,
+   "type": "message_delta",
+   "text": " 이 질문도"
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 13,
+   "t": 2260,
+   "type": "message_delta",
+   "text": " 계획을 세"
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 14,
+   "t": 2305,
+   "type": "message_delta",
+   "text": "웁니다."
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 15,
+   "t": 2550,
+   "type": "plan",
+   "plan": {
+    "schema_version": "plan.v1",
+    "query": "",
+    "in_scope": false,
+    "understanding": {
+     "summary": "시연(mock) 모드에서는 이 질문의 분석 계획이 준비돼 있지 않습니다.",
+     "goal": "확인 필요",
+     "region": "대구광역시",
+     "spatial_unit": "확인 필요",
+     "target_rule": "확인 필요",
+     "time_basis": "확인 필요"
+    },
+    "assumptions": [],
+    "data_needs": [],
+    "axes": [],
+    "deliverables": [],
+    "out_of_scope": [
+     {
+      "request": "입력한 질문",
+      "reason": "시연 모드는 준비된 질문만 재생합니다. 실제 AI 연결 후 분석할 수 있습니다."
+     }
+    ],
+    "execution_steps": [],
+    "caveat_summary": "시연 모드 제한입니다."
+   }
+  },
+  {
+   "v": 1,
+   "run_id": "mock_plan_unsupported",
+   "seq": 16,
+   "t": 2610,
+   "type": "run_completed",
+   "phase": "plan"
+  }
+ ]
+}

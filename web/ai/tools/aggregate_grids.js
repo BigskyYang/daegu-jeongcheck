@@ -1,0 +1,86 @@
+// docs/AI_HANDOFF.md §7 aggregate_grids. plan·execute 공용.
+// 입력 AggregateQuery → 출력 {rows, n_rows_used, n_null_by_field} (전부 요약값, 격자 행 자체는 없다).
+
+import { filterByPopulation, matchesFilter } from './_shared.js'
+
+const ALLOWED_GROUP_BY_FIELDS = new Set([
+  'type_id',
+  'type_label',
+  'tier',
+  'rate_c',
+  'adm_dong',
+  'axis1_class',
+  'axis3_class',
+  'axis4_class',
+])
+
+// 그룹 키 구분자. group_by 값에 실제로 등장할 일이 없는 문자(NUL)를 코드 이스케이프로 쓴다 —
+// 리터럴 NUL 바이트를 파일에 직접 넣으면 git 이 이 파일을 바이너리로 인식해 diff 가 안 보인다.
+const GROUP_KEY_SEP = '\u0000'
+
+function groupKey(row, groupBy) {
+  return groupBy.map((f) => String(row[f])).join(GROUP_KEY_SEP)
+}
+
+function median(values) {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
+
+// sum/mean/median 은 null 제외 계산한다. 제외 건수는 이 함수가 아니라 호출부의
+// n_null_by_field 가 (필드당 1회, 전체 모집단 기준으로) 따로 센다 — 그룹마다 다시 세지 않는다.
+function computeMeasure(rows, measure) {
+  const { op, field } = measure
+  if (op === 'count') return rows.length
+  if (!field) throw new Error(`measure.op="${op}" 는 field 가 필요함`)
+  const values = rows.map((r) => r[field]).filter((v) => v != null)
+  if (op === 'null_count') return rows.length - values.length
+  // 값이 하나도 없으면 0이 아니라 null 이다 — "집계할 값 없음"과 "합계 0"은 다르다(CLAUDE.md 절대원칙 1).
+  if (!values.length) return null
+  if (op === 'sum') return values.reduce((a, b) => a + b, 0)
+  if (op === 'mean') return values.reduce((a, b) => a + b, 0) / values.length
+  if (op === 'median') return median(values)
+  throw new Error(`알 수 없는 measure.op: ${op}`)
+}
+
+export function aggregateGrids(input) {
+  const { population = 'analysis_target', filter, group_by = [], measures } = input ?? {}
+  // AggregateQuery.population 기본값은 analysis_target(833) — docs/AI_HANDOFF.md §7 표 밑 주석대로.
+  if (!Array.isArray(measures) || measures.length === 0) throw new Error('measures 는 최소 1개 필요함')
+  for (const f of group_by) {
+    if (!ALLOWED_GROUP_BY_FIELDS.has(f)) throw new Error(`group_by 에 쓸 수 없는 필드: ${f}`)
+  }
+
+  // population 필터를 먼저 적용한 뒤에만 필터·그룹·측정을 계산한다(§7, §8.2) — 순서를 바꾸면
+  // rate_c==0 같은 집계가 §8.2 고정 수치(126)가 아니라 다른 값(5,267)이 나온다.
+  const filtered = filterByPopulation(population).filter((row) => matchesFilter(row, filter))
+
+  // n_null_by_field: 그룹과 무관하게, 필터링된 전체 모집단에서 필드당 1회만 센다.
+  // ⚠️ axis1_class/axis3_class/axis4_class 를 여기 필드로 쓰면 "그 축 값이 없다"가 아니라
+  //   "8유형 분류에 실패했다"를 세는 것이다 — axis*_value 의 null 카운트와 다를 수 있다
+  //   (data/load.js 상단 주석, TYPOLOGY.md §3.2 참고). "값 없음"으로 오독하지 말 것.
+  const n_null_by_field = {}
+  for (const m of measures) {
+    if (!m.field || n_null_by_field[m.field] != null) continue
+    n_null_by_field[m.field] = filtered.reduce((acc, r) => acc + (r[m.field] == null ? 1 : 0), 0)
+  }
+
+  const groups = new Map()
+  for (const row of filtered) {
+    const key = group_by.length ? groupKey(row, group_by) : '__all__'
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(row)
+  }
+
+  const rows = []
+  for (const groupRows of groups.values()) {
+    const out = {}
+    for (const f of group_by) out[f] = groupRows[0][f] ?? null
+    for (const m of measures) out[m.as] = computeMeasure(groupRows, m)
+    rows.push(out)
+  }
+
+  return { rows, n_rows_used: filtered.length, n_null_by_field }
+}
