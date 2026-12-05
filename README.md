@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="대구 정Check — 정책 담당자와 함께 검토하는 AI 데이터 분석 도구" width="100%">
+  <img src="docs/assets/banner.png" alt="대구 정Check, 정책 담당자와 함께 검토하는 AI 데이터 분석 도구" width="100%">
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 
 <br>
 
-## 📌 한눈에 보기
+## 한눈에 보기
 
 <table>
   <tr>
@@ -46,25 +46,25 @@
 
 <br>
 
-## 🎬 화면
+## 화면
 
 <p align="center">
   <img src="docs/assets/screens/01-start.png" alt="정책 입력 화면" width="100%">
-  <br><sub><b>① 정책 입력</b> — 검토하려는 정책을 자연어로 입력합니다.</sub>
+  <br><sub><b>① 정책 입력</b>: 검토하려는 정책을 자연어로 입력합니다.</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/screens/02-plan.png" alt="분석 계획서"><p align="center"><sub><b>② 분석 계획서</b> — 데이터별 적합도·한계·대체안을 먼저 보여주고 승인을 받습니다</sub></p></td>
-    <td width="50%"><img src="docs/assets/screens/03-report.png" alt="보고서"><p align="center"><sub><b>③ 보고서</b> — 모든 수치는 도구 계산값과 대조합니다</sub></p></td>
+    <td width="50%"><img src="docs/assets/screens/02-plan.png" alt="분석 계획서"><p align="center"><sub><b>② 분석 계획서</b>: 데이터별 적합도·한계·대체안을 먼저 보여주고 승인을 받습니다</sub></p></td>
+    <td width="50%"><img src="docs/assets/screens/03-report.png" alt="보고서"><p align="center"><sub><b>③ 보고서</b>: 모든 수치는 도구 계산값과 대조합니다</sub></p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/assets/screens/04-map.png" alt="지도"><p align="center"><sub><b>④ 지도</b> — 500m 격자별 추가 캐시백 구간</sub></p></td>
-    <td width="50%"><img src="docs/assets/screens/05-chart.png" alt="그래프"><p align="center"><sub><b>⑤ 그래프</b> — 구간별·유형별 분포</sub></p></td>
+    <td width="50%"><img src="docs/assets/screens/04-map.png" alt="지도"><p align="center"><sub><b>④ 지도</b>: 500m 격자별 추가 캐시백 구간</sub></p></td>
+    <td width="50%"><img src="docs/assets/screens/05-chart.png" alt="그래프"><p align="center"><sub><b>⑤ 그래프</b>: 구간별·유형별 분포</sub></p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/assets/screens/06-assets.png" alt="새 자료"><p align="center"><sub><b>⑥ 새 자료</b> — AI가 만든 지표는 "검증 전"으로 구분해 저장</sub></p></td>
-    <td width="50%"><img src="docs/assets/screens/07-export.png" alt="내보내기"><p align="center"><sub><b>⑦ 내보내기</b> — 표 CSV · 보고서 Markdown · 계획 JSON</sub></p></td>
+    <td width="50%"><img src="docs/assets/screens/06-assets.png" alt="새 자료"><p align="center"><sub><b>⑥ 새 자료</b>: AI가 만든 지표는 "검증 전"으로 구분해 저장</sub></p></td>
+    <td width="50%"><img src="docs/assets/screens/07-export.png" alt="내보내기"><p align="center"><sub><b>⑦ 내보내기</b>: 표 CSV · 보고서 Markdown · 계획 JSON</sub></p></td>
   </tr>
 </table>
 
@@ -72,7 +72,7 @@
 
 <br>
 
-## 💡 왜 만들었나
+## 왜 만들었나
 
 <p align="center"><img src="docs/assets/concept.jpg" alt="바로 답하는 AI에서, 정책 계획을 확인받는 AI로" width="90%"></p>
 
@@ -87,7 +87,7 @@
 
 <br>
 
-## 🧭 설계 원칙
+## 설계 원칙
 
 | 원칙 | 구현 |
 | --- | --- |
@@ -99,7 +99,7 @@
 
 <br>
 
-## 🏗️ 시스템 구조
+## 시스템 구조
 
 <p align="center"><img src="docs/assets/architecture.jpg" alt="시스템 구조도" width="95%"></p>
 
@@ -125,22 +125,22 @@ flowchart LR
 
 <br>
 
-## 🔬 기술적으로 고민한 것
+## 기술적으로 고민한 것
 
 <details open>
-<summary><b>데이터 — 서로 다른 자료를 하나의 격자로</b></summary>
+<summary><b>데이터: 서로 다른 자료를 하나의 격자로</b></summary>
 <br>
 
-- **다섯 가지 좌표계 통일** — 격자·행정경계 5179, 건물·공시지가 5186, 대형마트 5187, 버스정류소 4326, 대규모점포 5174를 모두 EPSG:5179로 재투영하고, 중간에 잘못 잡힌 검증 프레임을 발견해 다시 검증했습니다 ([`CRS_REVALIDATION.md`](docs/CRS_REVALIDATION.md)).
-- **결측은 0이 아니다** — 격자통계는 long 포맷이라 항목 행이 아예 없는 격자가 있습니다. wide로 피벗할 때 생기는 빈칸을 0으로 채우지 않고 `NaN`으로 유지해 "값 없음"과 "값이 0"을 구분했습니다.
-- **SGIS 마스킹 대응** — SGIS는 작은 값을 0 또는 5(3)로 확률 대체하고 노이즈를 섞어 공개합니다. 실측으로 인구값에 1~4가 없다는 것을 확인했고, 노이즈 크기를 진단한 뒤 절대 건수 대신 비율·구간으로 해석했습니다 ([`SGIS_CODEBOOK.md`](docs/SGIS_CODEBOOK.md) §2, [`NOISE_DIAGNOSTIC.md`](docs/NOISE_DIAGNOSTIC.md)).
-- **시계열 커버리지 점검** — 사업체·종사자 통계의 2019→2020 계단식 증가(+13.4%)를 찾아내 시계열 해석의 한계로 기록했습니다 ([`PANEL_VALIDITY.md`](docs/PANEL_VALIDITY.md)).
-- **재현 가능한 산출물** — `export_web_data.py`는 같은 입력이면 바이트 단위로 같은 JSON을 만듭니다(테스트에서 SHA-256으로 확인).
+- **다섯 가지 좌표계 통일**: 격자·행정경계 5179, 건물·공시지가 5186, 대형마트 5187, 버스정류소 4326, 대규모점포 5174를 모두 EPSG:5179로 재투영하고, 중간에 잘못 잡힌 검증 프레임을 발견해 다시 검증했습니다 ([`CRS_REVALIDATION.md`](docs/CRS_REVALIDATION.md)).
+- **결측은 0이 아니다**: 격자통계는 long 포맷이라 항목 행이 아예 없는 격자가 있습니다. wide로 피벗할 때 생기는 빈칸을 0으로 채우지 않고 `NaN`으로 유지해 "값 없음"과 "값이 0"을 구분했습니다.
+- **SGIS 마스킹 대응**: SGIS는 작은 값을 0 또는 5(3)로 확률 대체하고 노이즈를 섞어 공개합니다. 실측으로 인구값에 1~4가 없다는 것을 확인했고, 노이즈 크기를 진단한 뒤 절대 건수 대신 비율·구간으로 해석했습니다 ([`SGIS_CODEBOOK.md`](docs/SGIS_CODEBOOK.md) §2, [`NOISE_DIAGNOSTIC.md`](docs/NOISE_DIAGNOSTIC.md)).
+- **시계열 커버리지 점검**: 사업체·종사자 통계의 2019→2020 계단식 증가(+13.4%)를 찾아내 시계열 해석의 한계로 기록했습니다 ([`PANEL_VALIDITY.md`](docs/PANEL_VALIDITY.md)).
+- **재현 가능한 산출물**: `export_web_data.py`는 같은 입력이면 바이트 단위로 같은 JSON을 만듭니다(테스트에서 SHA-256으로 확인).
 
 </details>
 
 <details open>
-<summary><b>분석 — 연속 점수 없이 유형과 순위로 배분</b></summary>
+<summary><b>분석: 연속 점수 없이 유형과 순위로 배분</b></summary>
 <br>
 
 가중합 점수는 가중치를 정하는 순간 자의성이 생깁니다. 그래서 **연속 우선순위 점수를 만들지 않고**, 세 축을 중앙값으로 나눈 8유형과 유형 안의 순위로 배분했습니다.
@@ -152,29 +152,29 @@ flowchart LR
 | Axis 3 · 경쟁 압력 | 점포 ÷ (인구 + 종사자) | 유형 분할 |
 | Axis 4 · 고정비 부담 | 격자 내 공시지가 중앙값 | 유형 분할 |
 
-- **축 간 독립성 확보** — 처음 정의한 경쟁 압력(점포 ÷ 인구)은 수요 구조와 분모를 공유해 상관계수가 0.87이었습니다. 분모를 `인구 + 종사자`로 바꿔 0.48로 낮췄습니다 ([`TYPOLOGY.md`](docs/TYPOLOGY.md) §2).
-- **배정 순서가 결과를 바꾼다** — 5%p 대상을 먼저 고정하고 남은 예산으로 3%p 범위를 정합니다. 반대 순서는 예산이 30% 줄면 5%p 구간이 통째로 사라졌습니다. 예산 ±30%·대리지표 교체에도 5%p 집합이 바뀌지 않는 것을 확인했습니다(자카드 1.0, [`ALLOCATION.md`](docs/ALLOCATION.md) §2.3).
-- **대리지표의 함정** — 결제 데이터가 없어 "가맹 가능 점포 수"를 썼습니다. 대규모점포를 일괄 제외하면 서문시장 같은 **전통시장까지 빠지는 문제**를 발견해 백화점·대형마트·복합쇼핑몰·쇼핑센터만 뺐습니다.
+- **축 간 독립성 확보**: 처음 정의한 경쟁 압력(점포 ÷ 인구)은 수요 구조와 분모를 공유해 상관계수가 0.87이었습니다. 분모를 `인구 + 종사자`로 바꿔 0.48로 낮췄습니다 ([`TYPOLOGY.md`](docs/TYPOLOGY.md) §2).
+- **배정 순서가 결과를 바꾼다**: 5%p 대상을 먼저 고정하고 남은 예산으로 3%p 범위를 정합니다. 반대 순서는 예산이 30% 줄면 5%p 구간이 통째로 사라졌습니다. 예산 ±30%·대리지표 교체에도 5%p 집합이 바뀌지 않는 것을 확인했습니다(자카드 1.0, [`ALLOCATION.md`](docs/ALLOCATION.md) §2.3).
+- **대리지표의 함정**: 결제 데이터가 없어 "가맹 가능 점포 수"를 썼습니다. 대규모점포를 일괄 제외하면 서문시장 같은 **전통시장까지 빠지는 문제**를 발견해 백화점·대형마트·복합쇼핑몰·쇼핑센터만 뺐습니다.
 
 <sub>8유형: 주거 배후 저비용 안정형 · 주거 배후 고지가 여유형 · 생활 골목 과밀형 · 주거 상업 과밀 고비용형 · 산업 배후 저비용형 · 업무지구 저밀형 · 외곽 소규모 결절형 · 도심 핵심 상권형</sub>
 
 </details>
 
 <details open>
-<summary><b>AI 서버 — LLM이 숫자를 지어내지 못하게</b></summary>
+<summary><b>AI 서버: LLM이 숫자를 지어내지 못하게</b></summary>
 <br>
 
-- **단계별 도구 제한** — 계획 단계는 6종, 실행 단계는 7종의 읽기 전용 도구만 호출할 수 있습니다. 계산은 전부 도구 안에서 일어납니다.
-- **스키마로 강제** — 도구 입력·분석 계획·결과물을 JSON Schema(ajv)로 검증하고, 틀리면 AI가 다시 제출하게 합니다. 정의되지 않은 필드는 자동으로 걷어냅니다.
-- **보고서 수치 대조** — 보고서 문장에 나온 숫자를 도구 결과 전체와 대조해, 맞지 않으면 경고를 띄웁니다.
-- **끊기지 않는 스트리밍** — 진행 상황을 SSE로 보내고, 어떤 경로로 끝나도 종료 이벤트(`run_completed`/`error`)가 반드시 나가도록 테스트로 고정했습니다.
-- **API 키 없이 시연** — 실제 데이터로 미리 계산한 시나리오(`mock`)나 실제 실행 녹화본(`replay`)을 재생할 수 있습니다. AI 서버 테스트 176건(`node --test`).
+- **단계별 도구 제한**: 계획 단계는 6종, 실행 단계는 7종의 읽기 전용 도구만 호출할 수 있습니다. 계산은 전부 도구 안에서 일어납니다.
+- **스키마로 강제**: 도구 입력·분석 계획·결과물을 JSON Schema(ajv)로 검증하고, 틀리면 AI가 다시 제출하게 합니다. 정의되지 않은 필드는 자동으로 걷어냅니다.
+- **보고서 수치 대조**: 보고서 문장에 나온 숫자를 도구 결과 전체와 대조해, 맞지 않으면 경고를 띄웁니다.
+- **끊기지 않는 스트리밍**: 진행 상황을 SSE로 보내고, 어떤 경로로 끝나도 종료 이벤트(`run_completed`/`error`)가 반드시 나가도록 테스트로 고정했습니다.
+- **API 키 없이 시연**: 실제 데이터로 미리 계산한 시나리오(`mock`)나 실제 실행 녹화본(`replay`)을 재생할 수 있습니다. AI 서버 테스트 176건(`node --test`).
 
 </details>
 
 <br>
 
-## 🗣️ 시연 시나리오
+## 시연 시나리오
 
 `mock` 모드(기본, API 키 불필요)는 미리 계산해 둔 시나리오를 재생합니다. `live` 모드에서는 어떤 질문이든 AI가 같은 흐름으로 판단합니다.
 
@@ -186,7 +186,7 @@ flowchart LR
 
 <br>
 
-## ⚠️ 한계
+## 한계
 
 - 상권 경계 폴리곤이 없어 500m 격자를 상권 단위의 대리로 씁니다. 인접 격자가 하나의 상권일 수 있습니다.
 - SGIS 격자통계의 `0`은 실제 0인지 마스킹된 작은 값인지 구분할 수 없어, 절대 인원을 그대로 믿지 않습니다.
@@ -195,7 +195,7 @@ flowchart LR
 
 <br>
 
-## 👥 팀 CHECKMATE
+## 팀 CHECKMATE
 
 | | 이름 | GitHub | 맡은 일 |
 |:---:|:---:|:---:|---|
@@ -206,7 +206,7 @@ flowchart LR
 
 <br>
 
-## ⚙️ 실행하기
+## 실행하기
 
 > [!NOTE]
 > 격자 단위 데이터(`web/public/data`의 4개 파일)는 원천 자료의 재배포 조건을 확인하지 못해 **저장소에 포함하지 않았습니다.**
@@ -225,7 +225,7 @@ npm run test:ai                # AI 서버 테스트 (격자 데이터 필요)
 
 `live` 모드는 `web/.env.local`에 `ANTHROPIC_API_KEY`가 필요합니다. 이 키에는 `VITE_` 접두사를 붙이지 않습니다(브라우저에 노출됨).
 
-**데이터 파이프라인** — 원본 자료를 `data/`에 두고 실행합니다. 목록·인코딩·좌표계는 [`DATA_INVENTORY.md`](docs/DATA_INVENTORY.md).
+**데이터 파이프라인**: 원본 자료를 `data/`에 두고 실행합니다. 목록·인코딩·좌표계는 [`DATA_INVENTORY.md`](docs/DATA_INVENTORY.md).
 
 ```bash
 pip install -r requirements.txt
